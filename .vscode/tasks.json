@@ -1,0 +1,34 @@
+{
+  // Movie Review and Rating Platform tasks. Run them with:  Terminal > Run Task...   (or Ctrl+Shift+B for the default one)
+  // The *.local.bat files hold your MySQL login (DB_USER / DB_PASSWORD) and are git-ignored.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Compile",
+      "type": "shell",
+      "command": "javac -encoding UTF-8 -cp \".;lib/mysql-connector-j-9.7.0.jar\" -d out src/*.java",
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Start the application",
+      "detail": "Compiles, then starts the menu-driven app in the VS Code terminal (default: Ctrl+Shift+B)",
+      "type": "shell",
+      "command": ".\\run.local.bat",
+      "dependsOn": "Compile",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
+    },
+    {
+      "label": "Run automated tests",
+      "detail": "TestRunner: 51 checks against the real MySQL database",
+      "type": "shell",
+      "command": ".\\test.local.bat",
+      "dependsOn": "Compile",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
+    }
+  ]
+}

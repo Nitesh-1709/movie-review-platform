@@ -1,0 +1,4 @@
+{
+  // Java support (IntelliSense, run/debug) and a MySQL browser inside VS Code.
+  "recommendations": ["vscjava.vscode-java-pack", "cweijan.vscode-mysql-client2"]
+}

@@ -1,0 +1,19 @@
+# Compiled classes
+out/
+*.class
+
+# Never commit database credentials
+.env
+*.local.ps1
+*.local.bat
+
+# Editor / OS files
+.idea/
+*.iml
+.DS_Store
+
+# JDK socket scratch folder
+tmp/
+
+# College report and slides (contain names and roll numbers)
+report/
