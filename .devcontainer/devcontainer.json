@@ -1,0 +1,29 @@
+{
+  // GitHub Codespaces / VS Code Dev Container for the Movie Review and Rating Platform.
+  // Opens a ready-to-use Linux machine with Java 21 and a local MySQL-compatible database
+  // (MariaDB) that already contains the tables, sample movies and demo users.
+  "name": "Movie Review Platform (Java + MySQL)",
+  "image": "mcr.microsoft.com/devcontainers/java:21-bookworm",
+
+  // Throwaway demo database that lives only inside this container - not a real password.
+  "containerEnv": {
+    "DB_URL": "jdbc:mysql://localhost:3306/movie_review_db",
+    "DB_USER": "movieapp",
+    "DB_PASSWORD": "movieapp"
+  },
+
+  // Runs once when the codespace is created: installs the database and loads the data.
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  // Runs every time the codespace starts (the database server does not start by itself).
+  "postStartCommand": "bash .devcontainer/start-db.sh",
+  "postAttachCommand": "echo; echo '  Movie Review Platform is ready. Type:  bash run.sh'; echo",
+
+  "customizations": {
+    "vscode": {
+      "extensions": ["vscjava.vscode-java-pack"]
+    },
+    "codespaces": {
+      "openFiles": ["README.md"]
+    }
+  }
+}

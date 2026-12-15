@@ -4,7 +4,17 @@ A terminal-based movie review platform, a simplified IMDb/Letterboxd. Users regi
 
 Built with plain Java (no frameworks), MySQL 8 and JDBC to show how OOP design and DBMS concepts work together.
 
-## Quick start in VS Code
+## Try it in your browser (no installation)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Nitesh-1709/movie-review-platform)
+
+1. Click the button above (you need a free GitHub account) and then **Create codespace**.
+2. Wait 1-2 minutes while it installs Java and the database and loads the sample movies, demo users and reviews.
+3. In the terminal at the bottom, type `bash run.sh` and press Enter.
+4. On the first start, create an administrator (any name, email and password). Then explore: browse movies, check the top-rated list, or log in as a demo user, for example `aarav@demo.example.com` / `Demo@123`.
+
+Run the automated tests with `bash run.sh test`. The codespace has its own private database, so nothing you do there affects anyone else.
+
+## Quick start in VS Code (on your own Windows computer)
 1. Install a JDK (17+) and MySQL Server 8.0.16+.
 2. `File > Open Folder...` and choose this folder. Install the recommended **Extension Pack for Java** if VS Code offers it.
 3. Create the database (enter your MySQL password when asked):

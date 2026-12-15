@@ -1,12 +1,15 @@
 {
   // Movie Review and Rating Platform tasks. Run them with:  Terminal > Run Task...   (or Ctrl+Shift+B for the default one)
-  // The *.local.bat files hold your MySQL login (DB_USER / DB_PASSWORD) and are git-ignored.
+  // Windows: the *.local.bat files hold your MySQL login (DB_USER / DB_PASSWORD) and are git-ignored.
+  // Linux / macOS / GitHub Codespaces: the tasks use run.sh instead.
   "version": "2.0.0",
   "tasks": [
     {
       "label": "Compile",
       "type": "shell",
       "command": "javac -encoding UTF-8 -cp \".;lib/mysql-connector-j-9.7.0.jar\" -d out src/*.java",
+      "linux": { "command": "mkdir -p out && javac -encoding UTF-8 -cp lib/mysql-connector-j-9.7.0.jar -d out src/*.java" },
+      "osx": { "command": "mkdir -p out && javac -encoding UTF-8 -cp lib/mysql-connector-j-9.7.0.jar -d out src/*.java" },
       "group": "build",
       "problemMatcher": [],
       "presentation": { "reveal": "silent", "panel": "shared", "clear": true }
@@ -16,6 +19,8 @@
       "detail": "Compiles, then starts the menu-driven app in the VS Code terminal (default: Ctrl+Shift+B)",
       "type": "shell",
       "command": ".\\run.local.bat",
+      "linux": { "command": "bash run.sh" },
+      "osx": { "command": "bash run.sh" },
       "dependsOn": "Compile",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": [],
@@ -26,6 +31,8 @@
       "detail": "TestRunner: 51 checks against the real MySQL database",
       "type": "shell",
       "command": ".\\test.local.bat",
+      "linux": { "command": "bash run.sh test" },
+      "osx": { "command": "bash run.sh test" },
       "dependsOn": "Compile",
       "problemMatcher": [],
       "presentation": { "reveal": "always", "panel": "dedicated", "focus": true }
