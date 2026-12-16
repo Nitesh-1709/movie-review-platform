@@ -29,11 +29,11 @@ function Hero({ films, user }) {
   }, [paused, reduce, films.length]);
   const f = films[i];
   return (
-    <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
+    <section className="hero" onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5).toFixed(3))); e.currentTarget.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5).toFixed(3))); }} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
       <Shards path={f.backdropPath} key={'s' + f.id} />
       <div className="hero-body" key={f.id}>
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
-        <h1>{f.title}</h1>
+        <h1>{f.title.split(' ').map((w, k) => <span key={k} className="w" style={{ '--i': k }}>{w} </span>)}</h1>
         {f.tagline ? <p className="hero-tag">{f.tagline}</p> : <p className="hero-tag">{f.description}</p>}
         <div className="actions left wrap">
           <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
@@ -102,6 +102,16 @@ export default function Home({ onLog }) {
   return (
     <>
       {featured.length > 0 && <Hero films={featured} user={user} />}
+
+      <div className="ticker" aria-hidden="true">
+        <div className="ticker-track">
+          {[0, 1].map((n) => (
+            <span key={n}>
+              {['Log every film you watch', 'Rate in half stars', 'Save what to watch next', 'Review without spoilers', 'Share lists with friends'].map((t) => <b key={t}>{t}<i /></b>)}
+            </span>
+          ))}
+        </div>
+      </div>
 
       {user && recs && recs.length > 0 && (
         <section className="rail">

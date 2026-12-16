@@ -112,6 +112,26 @@ export default function App() {
   const [logging, setLogging] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [loc.pathname]);
 
+  // Motion: reveal shelves as they scroll into view, and drive the progress bar.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.setAttribute('data-rv', '1'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    const scan = () => document.querySelectorAll('.rail:not([data-rv]), .shelf:not([data-rv]), .join-band:not([data-rv]), .grid:not([data-rv])').forEach((el) => { el.setAttribute('data-rv', '0'); io.observe(el); });
+    scan();
+    let raf = 0;
+    const mo = new MutationObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(scan); });
+    mo.observe(document.getElementById('main'), { childList: true, subtree: true });
+    const onScroll = () => {
+      const h = document.documentElement;
+      h.style.setProperty('--sp', String(h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => { io.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); };
+  }, []);
+
   // First run: send new members through taste setup once.
   if (user && !user.tasteDone && !['/welcome', '/settings'].includes(loc.pathname) && loc.pathname === '/') {
     return <Navigate to="/welcome" replace />;
@@ -121,8 +141,10 @@ export default function App() {
     <>
       <PosterDefs />
       <a href="#main" className="skip">Skip to content</a>
+      <div className="progress" aria-hidden="true" />
       <Header onLog={() => setLogging(true)} />
       <main id="main" className="page">
+        <div key={loc.pathname} className="route">
         <Routes>
           <Route path="/" element={<Home onLog={() => setLogging(true)} />} />
           <Route path="/films" element={<Films />} />
@@ -148,6 +170,7 @@ export default function App() {
           <Route path="/admin" element={<Protected admin><Admin /></Protected>} />
           <Route path="*" element={<div className="empty"><h2>Lost in the dark</h2><p>That page doesn't exist. <Link to="/">Back to the lobby</Link></p></div>} />
         </Routes>
+        </div>
       </main>
       <footer className="footer">
         <Logo size={20} />
