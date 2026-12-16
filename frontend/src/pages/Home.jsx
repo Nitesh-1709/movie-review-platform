@@ -24,7 +24,7 @@ function Hero({ films, user }) {
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
     if (paused || reduce || films.length < 2) return undefined;
-    const t = setInterval(() => setI((n) => (n + 1) % films.length), 8000);
+    const t = setInterval(() => setI((n) => (n + 1) % films.length), 10000);
     return () => clearInterval(t);
   }, [paused, reduce, films.length]);
   const f = films[i];
