@@ -135,23 +135,30 @@ export function Shards({ path, variant = 'hero' }) {
   );
 }
 
-/** Horizontal shelf of films with arrow buttons. */
+/** Horizontal shelf of films with Netflix-style side arrows that appear on hover. */
 export function Rail({ title, to, films, children }) {
   const ref = useRef(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const sync = () => {
+    const el = ref.current;
+    if (el) setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8 });
+  };
+  useEffect(() => { sync(); window.addEventListener('resize', sync); return () => window.removeEventListener('resize', sync); }, [films]);
   if (!films || films.length === 0) return null;
-  const scroll = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: 'smooth' });
+  const scroll = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.9, behavior: 'smooth' });
   return (
     <section className="rail">
       <div className="rail-head">
         <h2>{to ? <Link to={to}>{title}</Link> : title}</h2>
-        <div className="rail-arrows">
-          <button className="icon-btn" aria-label={`Scroll ${title} back`} onClick={() => scroll(-1)}>←</button>
-          <button className="icon-btn" aria-label={`Scroll ${title} forward`} onClick={() => scroll(1)}>→</button>
-        </div>
+        {to && <Link to={to} className="rail-all">See all</Link>}
       </div>
       {children}
-      <div className="rail-track" ref={ref}>
-        {films.map((f) => <FilmCard key={f.id} film={f} />)}
+      <div className="rail-body">
+        <button className="rail-side prev" aria-label={`Scroll ${title} back`} onClick={() => scroll(-1)} hidden={edge.start}><span>‹</span></button>
+        <div className="rail-track" ref={ref} onScroll={sync}>
+          {films.map((f) => <FilmCard key={f.id} film={f} />)}
+        </div>
+        <button className="rail-side next" aria-label={`Scroll ${title} forward`} onClick={() => scroll(1)} hidden={edge.end}><span>›</span></button>
       </div>
     </section>
   );

@@ -107,10 +107,18 @@ export default function Home({ onLog }) {
     <>
       {featured.length > 0 && <Hero films={featured} user={user} />}
 
-      <div className="ticker" aria-hidden="true">
+      <div className="ticker" role="region" aria-label="Trending films">
         <div className="ticker-track">
           {[0, 1].map((n) => (
-            <span key={n}>{shelves.popular.slice(0, 14).map((x) => <b key={x.id}>{x.title}<i /></b>)}</span>
+            <span key={n} aria-hidden={n === 1}>
+              {shelves.popular.slice(0, 14).map((x) => (
+                <Link key={x.id} to={`/film/${x.id}`} className="tick" tabIndex={n === 1 ? -1 : 0}>
+                  {x.title}
+                  {x.tmdbRating != null && <small className={x.tmdbRating >= 7 ? 'up' : 'down'}>{x.tmdbRating >= 7 ? '▲' : '▼'} {x.tmdbRating.toFixed(1)}</small>}
+                  <i />
+                </Link>
+              ))}
+            </span>
           ))}
         </div>
       </div>

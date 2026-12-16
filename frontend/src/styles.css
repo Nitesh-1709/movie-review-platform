@@ -423,3 +423,23 @@ h2, .section-head h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1 var(--serif); lett
 html, body { overflow-x: clip; }
 .rail-head h2 a, .section-head h2 a { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 .rail-head h2 a:hover { color: var(--accent); }
+
+/* Netflix-style shelf arrows */
+.rail-body { position: relative; }
+.rail-side { position: absolute; top: 14px; bottom: 86px; z-index: 5; width: clamp(44px, 5vw, 72px); border: 0; padding: 0; color: #fff; cursor: pointer; display: flex; align-items: center; opacity: 0; transition: opacity .3s, background .3s; }
+.rail-side[hidden] { display: none; }
+.rail-side.prev { left: -4px; justify-content: flex-start; background: linear-gradient(to right, rgba(10,10,10,.92), rgba(10,10,10,0)); }
+.rail-side.next { right: -4px; justify-content: flex-end; background: linear-gradient(to left, rgba(10,10,10,.92), rgba(10,10,10,0)); }
+.rail-side span { font: 300 3.4rem/1 var(--sans); width: 44px; text-align: center; transition: transform .25s var(--ease); }
+.rail-body:hover .rail-side, .rail-side:focus-visible { opacity: 1; }
+.rail-side:hover span { transform: scale(1.35); }
+.rail-side:active span { transform: scale(1.1); }
+.rail-all { font: 600 .76rem var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); text-decoration: none; transition: color .25s, translate .3s var(--ease); } .rail-all:hover { color: var(--accent); translate: 4px 0; }
+@media (hover: none) { .rail-side { display: none; } }
+
+/* clickable stock-style ticker */
+.ticker .tick { display: flex; align-items: center; gap: 28px; padding-left: 36px; font: 400 clamp(3rem, 7vw, 6rem)/1 var(--serif); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; text-decoration: none; color: transparent; -webkit-text-stroke: 1px rgba(242,238,232,.38); transition: color .3s, -webkit-text-stroke-color .3s; cursor: pointer; }
+.ticker .tick:hover, .ticker .tick:focus-visible { color: var(--text); -webkit-text-stroke-color: var(--text); outline: none; }
+.ticker .tick small { font: 700 .95rem var(--sans); letter-spacing: .06em; -webkit-text-stroke: 0; padding: 6px 10px; border-radius: 3px; align-self: center; background: rgba(255,255,255,.08); }
+.ticker .tick small.up { color: var(--ok); } .ticker .tick small.down { color: var(--danger); }
+.ticker .tick i { width: 14px; height: 14px; background: var(--accent); border-radius: 50%; flex: none; }
