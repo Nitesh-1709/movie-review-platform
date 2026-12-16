@@ -95,11 +95,12 @@ const ICONS = {
 
 function BottomNav({ onLog }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   return (
     <nav className="bottom-nav" aria-label="Mobile">
       <NavLink to="/" end><Ico d={ICONS.home} /><span>Home</span></NavLink>
       <NavLink to="/films"><Ico d={ICONS.films} /><span>Films</span></NavLink>
-      <button onClick={user ? onLog : undefined} aria-label="Log a film" className="fab">＋</button>
+      <button onClick={user ? onLog : () => navigate('/login')} aria-label={user ? 'Log a film' : 'Sign in to log a film'} className="fab">＋</button>
       <NavLink to="/lists"><Ico d={ICONS.lists} /><span>Lists</span></NavLink>
       <NavLink to={user ? `/u/${user.username}` : '/login'}><Ico d={ICONS.me} /><span>{user ? 'Me' : 'Sign in'}</span></NavLink>
     </nav>
