@@ -231,12 +231,17 @@ public class TmdbSyncService {
                     return u.build();
                 }).headers(h -> {
                     if (bearer) h.setBearerAuth(token);
+                    h.set("Connection", "close"); // some networks reset reused keep-alive connections to TMDB
                 }).retrieve().body(JsonNode.class);
                 pause();
                 return n == null ? com.fasterxml.jackson.databind.node.MissingNode.getInstance() : n;
             } catch (HttpClientErrorException.TooManyRequests ex) {
                 if (attempt >= 2) throw ex;
                 sleep(2000L * (attempt + 1));
+            } catch (org.springframework.web.client.ResourceAccessException ex) {
+                // Dropped connection or timeout: retry a few times before giving up on this request.
+                if (attempt >= 3) throw ex;
+                sleep(500L * (attempt + 1));
             }
         }
     }

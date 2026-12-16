@@ -8,11 +8,13 @@ Frameline grew out of an earlier terminal-based *Movie Review and Rating Platfor
 
 ![Home page](docs/screenshots/home.png)
 
+![Shelves](docs/screenshots/home-shelves.png)
+
 | Film page | Browse | Mobile |
 |---|---|---|
 | ![Film page](docs/screenshots/film.png) | ![Browse](docs/screenshots/browse.png) | <img src="docs/screenshots/mobile.png" width="200" alt="Mobile layout"> |
 
-> Screenshots show a local preview run against a stub of the TMDB API; with a real key the catalogue holds a thousand or more current films.
+> Screenshots are from a live run against the real TMDB catalogue.
 
 | Layer | Tech |
 |---|---|
