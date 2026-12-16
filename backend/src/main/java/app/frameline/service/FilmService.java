@@ -1,0 +1,171 @@
+package app.frameline.service;
+
+import app.frameline.data.*;
+import app.frameline.dto.Dto.*;
+import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class FilmService {
+    private final ReadModel rm;
+    private final FilmRepository films;
+    private final FilmStatusRepository statuses;
+
+    public FilmService(ReadModel rm, FilmRepository films, FilmStatusRepository statuses) {
+        this.rm = rm;
+        this.films = films;
+        this.statuses = statuses;
+    }
+
+    public Page<FilmView> browse(long viewer, String q, String genre, Integer decade, String language, String director,
+                                 Double minRating, String sort, int page, int size) {
+        size = Math.max(1, Math.min(size, 60));
+        page = Math.max(0, page);
+        StringBuilder where = new StringBuilder(" where 1=1");
+        List<Object> args = new ArrayList<>();
+        if (q != null && !q.isBlank()) {
+            String like = "%" + q.trim().toLowerCase() + "%";
+            where.append(" and (lower(f.title) like ? or lower(f.director) like ? or lower(f.genres) like ? or lower(f.language) like ?)");
+            args.addAll(List.of(like, like, like, like));
+        }
+        if (genre != null && !genre.isBlank()) {
+            where.append(" and concat(', ', f.genres, ',') like ?");
+            args.add("%, " + genre.trim() + ",%");
+        }
+        if (decade != null) {
+            where.append(" and f.release_year >= ? and f.release_year < ?");
+            args.add(decade);
+            args.add(decade + 10);
+        }
+        if (language != null && !language.isBlank()) {
+            where.append(" and f.language = ?");
+            args.add(language.trim());
+        }
+        if (director != null && !director.isBlank()) {
+            where.append(" and lower(f.director) like ?");
+            args.add("%" + director.trim().toLowerCase() + "%");
+        }
+        if (minRating != null && minRating > 0) {
+            where.append(" and coalesce(r.a, 0) >= ?");
+            args.add(minRating);
+        }
+        String order = switch (sort == null ? "popular" : sort) {
+            case "rating" -> "coalesce(r.a, 0) desc, coalesce(r.c, 0) desc, f.title";
+            case "newest" -> "f.release_year desc, f.title";
+            case "oldest" -> "f.release_year asc, f.title";
+            case "title" -> "f.title asc";
+            default -> "coalesce(r.c, 0) desc, coalesce(r.a, 0) desc, f.title";
+        };
+        Long total = rm.jdbc.queryForObject("select count(*) " + ReadModel.FILM_FROM + where, Long.class,
+                prepend(viewer, args));
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(size);
+        pageArgs.add(page * size);
+        List<FilmView> items = rm.jdbc.query("select " + ReadModel.FILM_COLS + " " + ReadModel.FILM_FROM + where
+                + " order by " + order + " limit ? offset ?", ReadModel.FILM, prepend(viewer, pageArgs));
+        return new Page<>(items, total == null ? 0 : total, page, size);
+    }
+
+    private static Object[] prepend(long viewer, List<Object> args) {
+        Object[] a = new Object[args.size() + 1];
+        a[0] = viewer;
+        for (int i = 0; i < args.size(); i++) a[i + 1] = args.get(i);
+        return a;
+    }
+
+    public Facets facets() {
+        Set<String> genres = new TreeSet<>();
+        rm.jdbc.queryForList("select genres from films", String.class).forEach(g -> genres.addAll(ReadModel.splitGenres(g)));
+        List<String> languages = rm.jdbc.queryForList("select distinct language from films where language is not null order by language", String.class);
+        Set<String> directors = new TreeSet<>();
+        rm.jdbc.queryForList("select director from films where director is not null", String.class)
+                .forEach(d -> Arrays.stream(d.split(",")).map(String::trim).forEach(directors::add));
+        List<Integer> decades = rm.jdbc.queryForList("select distinct release_year from films where release_year is not null", Integer.class)
+                .stream().map(y -> y / 10 * 10).distinct().sorted(Comparator.reverseOrder()).toList();
+        return new Facets(new ArrayList<>(genres), languages, new ArrayList<>(directors), decades);
+    }
+
+    public FilmDetail detail(long id, long viewer) {
+        FilmView f = rm.film(id, viewer);
+        List<Double> ratings = rm.jdbc.query("select rating from current_ratings where film_id = ?",
+                (rs, i) -> rs.getBigDecimal(1).doubleValue(), id);
+        Map<String, Object> counts = rm.jdbc.queryForMap("""
+                select coalesce(sum(case when watched then 1 else 0 end),0) w, coalesce(sum(case when liked then 1 else 0 end),0) l,
+                       coalesce(sum(case when watchlist then 1 else 0 end),0) wl from film_status where film_id = ?""", id);
+        Double mine = null;
+        if (viewer > 0) {
+            List<Double> m = rm.jdbc.query("select rating from current_ratings where film_id = ? and user_id = ?",
+                    (rs, i) -> rs.getBigDecimal(1).doubleValue(), id, viewer);
+            if (!m.isEmpty()) mine = m.get(0);
+        }
+        return new FilmDetail(f, ReadModel.histogram(ratings), ((Number) counts.get("w")).intValue(),
+                ((Number) counts.get("l")).intValue(), ((Number) counts.get("wl")).intValue(), mine);
+    }
+
+    public List<EntryView> reviews(long filmId, long viewer, String sort) {
+        String order = "popular".equals(sort) ? "order by likes desc, e.created_at desc" : "order by e.created_at desc";
+        return rm.entries(viewer, "where e.film_id = ? and e.review is not null and e.review <> '' " + order + " limit 50", filmId);
+    }
+
+    public List<EntryView> friends(long filmId, long viewer) {
+        if (viewer < 0) return List.of();
+        return rm.entries(viewer, "where e.film_id = ? and e.user_id in (select followee_id from follows where follower_id = ?) order by e.created_at desc limit 30", filmId, viewer);
+    }
+
+    @Transactional
+    public FilmView setStatus(long userId, long filmId, StatusReq r) {
+        if (!films.existsById(filmId)) throw ApiException.notFound("Film");
+        FilmStatus s = statuses.findByUserIdAndFilmId(userId, filmId).orElseGet(() -> {
+            FilmStatus n = new FilmStatus();
+            n.setUserId(userId);
+            n.setFilmId(filmId);
+            return n;
+        });
+        if (r.watched() != null) s.setWatched(r.watched());
+        if (r.liked() != null) s.setLiked(r.liked());
+        if (r.watchlist() != null) s.setWatchlist(r.watchlist());
+        if (s.isWatched()) s.setWatchlist(false);
+        statuses.save(s);
+        return rm.film(filmId, userId);
+    }
+
+    // ----- admin -----
+    @Transactional
+    public FilmView create(FilmReq r) {
+        if (films.existsByTitleIgnoreCaseAndReleaseYear(r.title().trim(), r.releaseYear())) {
+            throw new ApiException(HttpStatus.CONFLICT, "That film already exists");
+        }
+        Film f = new Film();
+        apply(f, r);
+        return rm.film(films.save(f).getId(), -1);
+    }
+
+    @Transactional
+    public FilmView update(long id, FilmReq r) {
+        Film f = films.findById(id).orElseThrow(() -> ApiException.notFound("Film"));
+        apply(f, r);
+        films.save(f);
+        return rm.film(id, -1);
+    }
+
+    @Transactional
+    public void delete(long id) {
+        if (!films.existsById(id)) throw ApiException.notFound("Film");
+        films.deleteById(id);
+    }
+
+    private static void apply(Film f, FilmReq r) {
+        f.setTitle(r.title().trim());
+        f.setGenres(blankToNull(r.genres()));
+        f.setLanguage(blankToNull(r.language()));
+        f.setReleaseYear(r.releaseYear());
+        f.setDirector(blankToNull(r.director()));
+        f.setDescription(blankToNull(r.description()));
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+}

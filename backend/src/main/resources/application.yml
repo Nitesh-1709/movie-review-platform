@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: frameline
+  datasource:
+    # Credentials come from the environment - never commit them.
+    url: ${DB_URL:jdbc:mysql://localhost:3306/frameline?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+  jackson:
+    default-property-inclusion: always
+
+server:
+  port: ${PORT:8080}
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+
+frameline:
+  # Creates demo users, diary entries, lists and follows on first run (only when the users table is empty).
+  seed-demo: ${FRAMELINE_SEED_DEMO:true}
+  max-failed-logins: 5
+  lock-minutes: 15

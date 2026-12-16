@@ -1,0 +1,196 @@
+package app.frameline.service;
+
+import app.frameline.config.SecurityConfig;
+import app.frameline.config.SessionUser;
+import app.frameline.data.*;
+import app.frameline.dto.Dto.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class AuthService {
+    private static final Pattern LETTER = Pattern.compile("[A-Za-z]");
+    private static final Pattern DIGIT = Pattern.compile("\\d");
+
+    private final UserRepository users;
+    private final UserTasteRepository taste;
+    private final PasswordEncoder encoder;
+    private final JdbcTemplate jdbc;
+    private final int maxFailed;
+    private final int lockMinutes;
+
+    public AuthService(UserRepository users, UserTasteRepository taste, PasswordEncoder encoder, JdbcTemplate jdbc,
+                       @Value("${frameline.max-failed-logins:5}") int maxFailed,
+                       @Value("${frameline.lock-minutes:15}") int lockMinutes) {
+        this.users = users;
+        this.taste = taste;
+        this.encoder = encoder;
+        this.jdbc = jdbc;
+        this.maxFailed = maxFailed;
+        this.lockMinutes = lockMinutes;
+    }
+
+    static void checkPasswordStrength(String pw) {
+        if (pw.length() < 8 || !LETTER.matcher(pw).find() || !DIGIT.matcher(pw).find()) {
+            throw ApiException.bad("Password must be at least 8 characters and contain a letter and a digit");
+        }
+    }
+
+    static String normalizeAnswer(String a) {
+        return a.trim().toLowerCase();
+    }
+
+    @Transactional
+    public Me register(RegisterReq r, HttpServletRequest req, HttpServletResponse res) {
+        checkPasswordStrength(r.password());
+        if (users.existsByUsernameIgnoreCase(r.username())) throw new ApiException(HttpStatus.CONFLICT, "Username is taken");
+        if (users.existsByEmailIgnoreCase(r.email())) throw new ApiException(HttpStatus.CONFLICT, "Email is already registered");
+        User u = create(r.username(), r.email(), r.displayName(), r.password(), r.securityQuestion(), r.securityAnswer(), "USER");
+        establishSession(u, req, res);
+        return me(u);
+    }
+
+    public User create(String username, String email, String display, String password, String question,
+                       String answer, String role) {
+        User u = new User();
+        u.setUsername(username);
+        u.setEmail(email.trim().toLowerCase());
+        u.setDisplayName(display.trim());
+        u.setPasswordHash(encoder.encode(password));
+        u.setSecurityQuestion(question.trim());
+        u.setSecurityAnswerHash(encoder.encode(normalizeAnswer(answer)));
+        u.setRole(role);
+        return users.save(u);
+    }
+
+    @Transactional(noRollbackFor = ApiException.class)
+    public Me login(LoginReq r, HttpServletRequest req, HttpServletResponse res) {
+        User u = users.findByUsernameIgnoreCase(r.username().trim()).orElse(null);
+        if (u == null) {
+            encoder.matches(r.password(), "$2a$10$7EqJtq98hPqEX7fNZaFWoOa5Yv8hZ6Q3Zq0Q8nq3b3x6xk3f0m1uK"); // timing equaliser
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+        }
+        if (!u.isEnabled()) throw new ApiException(HttpStatus.FORBIDDEN, "This account has been disabled");
+        if (u.isLocked()) throw lockedEx(u);
+        if (!encoder.matches(r.password(), u.getPasswordHash())) {
+            registerFailure(u);
+            if (u.isLocked()) throw lockedEx(u);
+            int left = maxFailed - u.getFailedAttempts();
+            throw new ApiException(HttpStatus.UNAUTHORIZED,
+                    "Invalid username or password. " + left + (left == 1 ? " attempt" : " attempts") + " left before the account is locked");
+        }
+        u.setFailedAttempts(0);
+        u.setLockedUntil(null);
+        users.save(u);
+        establishSession(u, req, res);
+        return me(u);
+    }
+
+    /** Counts a wrong credential and locks the account on the configured threshold. */
+    private void registerFailure(User u) {
+        u.setFailedAttempts(u.getFailedAttempts() + 1);
+        if (u.getFailedAttempts() >= maxFailed) {
+            u.setLockedUntil(LocalDateTime.now().plusMinutes(lockMinutes));
+            u.setFailedAttempts(0);
+        }
+        users.save(u);
+    }
+
+    private ApiException lockedEx(User u) {
+        return new ApiException(HttpStatus.LOCKED, "Account locked after too many wrong attempts. Try again after "
+                + u.getLockedUntil().format(DateTimeFormatter.ofPattern("HH:mm")) + " or ask an admin to unlock it.");
+    }
+
+    private void establishSession(User u, HttpServletRequest req, HttpServletResponse res) {
+        if (req.getSession(false) != null) req.changeSessionId();
+        SessionUser su = new SessionUser(u.getId(), u.getUsername(), u.getRole());
+        SecurityContext ctx = SecurityContextHolder.createEmptyContext();
+        ctx.setAuthentication(SecurityConfig.authFor(su));
+        SecurityContextHolder.setContext(ctx);
+        new HttpSessionSecurityContextRepository().saveContext(ctx, req, res);
+    }
+
+    public void logout(HttpServletRequest req) {
+        var s = req.getSession(false);
+        if (s != null) s.invalidate();
+        SecurityContextHolder.clearContext();
+    }
+
+    public Me me(User u) {
+        Long unread = jdbc.queryForObject("select count(*) from notifications where user_id=? and is_read=false", Long.class, u.getId());
+        return new Me(u.getId(), u.getUsername(), u.getDisplayName(), u.getEmail(), u.getRole(), u.isTasteDone(), unread == null ? 0 : unread);
+    }
+
+    public Me me(long userId) {
+        return me(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")));
+    }
+
+    public String question(String username) {
+        // Unknown names get a generic question so usernames cannot be probed.
+        return users.findByUsernameIgnoreCase(username.trim()).map(User::getSecurityQuestion)
+                .orElse("What was the name of your first school?");
+    }
+
+    @Transactional(noRollbackFor = ApiException.class)
+    public void resetPassword(ForgotResetReq r) {
+        checkPasswordStrength(r.newPassword());
+        User u = users.findByUsernameIgnoreCase(r.username().trim()).orElse(null);
+        if (u == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Security answer is incorrect");
+        if (u.isLocked()) throw lockedEx(u);
+        if (!encoder.matches(normalizeAnswer(r.answer()), u.getSecurityAnswerHash())) {
+            registerFailure(u);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Security answer is incorrect");
+        }
+        u.setPasswordHash(encoder.encode(r.newPassword()));
+        u.setFailedAttempts(0);
+        u.setLockedUntil(null);
+        users.save(u);
+    }
+
+    @Transactional(noRollbackFor = ApiException.class)
+    public void changePassword(long userId, ChangePasswordReq r) {
+        checkPasswordStrength(r.newPassword());
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        if (!encoder.matches(r.currentPassword(), u.getPasswordHash())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Current password is incorrect");
+        }
+        u.setPasswordHash(encoder.encode(r.newPassword()));
+        users.save(u);
+    }
+
+    @Transactional
+    public Me saveTaste(long userId, TasteReq r) {
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
+        taste.deleteByUserId(userId);
+        taste.flush();
+        add(userId, "GENRE", r.genres());
+        add(userId, "LANGUAGE", r.languages());
+        u.setTasteDone(true);
+        users.save(u);
+        return me(u);
+    }
+
+    private void add(long userId, String kind, List<String> vals) {
+        if (vals == null) return;
+        vals.stream().map(String::trim).filter(s -> !s.isEmpty()).distinct().limit(30).forEach(v -> {
+            UserTaste t = new UserTaste();
+            t.setUserId(userId);
+            t.setKind(kind);
+            t.setValue(v);
+            taste.save(t);
+        });
+    }
+}
