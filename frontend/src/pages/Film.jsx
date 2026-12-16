@@ -50,7 +50,7 @@ export default function Film() {
 
   return (
     <>
-      <section className="film-hero" style={{ '--glow': posterSpec(f.title).palette[1] }}>
+      <section className="film-hero" style={{ '--fbg': posterSpec(f.title).palette[0], '--fink': posterSpec(f.title).palette[3], '--fhi': posterSpec(f.title).palette[1] }}>
         <Poster film={f} size="lg" />
         <div className="film-main">
           <h1>{f.title} <span className="muted year">{f.year}</span></h1>

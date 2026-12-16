@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { get } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
-import { Avatar, Empty, FilmCard, Loading, Poster, Stars } from '../components/ui.jsx';
+import { Avatar, Empty, FilmCard, FilmStrip, Loading, Poster, Stars } from '../components/ui.jsx';
 
 function ListCard({ l }) {
   return (
@@ -44,35 +44,31 @@ export default function Home({ onLog }) {
       {!user && (
         <>
           <section className="hero">
-            <div>
-              <span className="eyebrow">Your film diary</span>
-              <h1>Every film you watch, <em>remembered.</em></h1>
-              <p className="lead">Rate in half stars, write the review while it is fresh, follow friends and look back on your year in film.</p>
+            <h1>Your year in film, one frame at a time.</h1>
+            <div className="hero-row">
+              <p className="lead">Rate in half stars, write the review while it is fresh, follow friends, and see what you actually watched.</p>
               <div className="actions left">
                 <Link to="/register" className="btn primary big">Start your diary</Link>
                 <Link to="/films" className="btn ghost big">Browse films</Link>
               </div>
-              <p className="hero-note">Free to join. Spoilers stay blurred until you have seen the film.</p>
             </div>
-            <div className="hero-fan" aria-hidden="true">
-              {(popular || []).slice(0, 3).map((f) => <Poster key={f.id} film={f} />)}
-            </div>
+            {popular && <FilmStrip films={popular} />}
           </section>
           <section className="features">
             <div className="feature">
-              <div className="mini"><Stars value={4.5} size={26} /></div>
-              <h3>Log it your way</h3>
-              <p>Half-star ratings, a review, the day you watched it, and a flag for rewatches and spoilers.</p>
+              <div className="mini"><Stars value={4.5} size={30} /></div>
+              <h3>Rate to the half star</h3>
+              <p>Add a review, the date you watched, and flags for rewatches and spoilers.</p>
             </div>
             <div className="feature">
-              <div className="mini">{['M', 'A', 'K', 'R'].map((n, i) => <Avatar key={n} name={n} size={34 + (i % 2) * 4} />)}</div>
-              <h3>Follow friends</h3>
-              <p>See what they watched, like their reviews and talk back in the comments.</p>
+              <div className="mini">{['M', 'A', 'K', 'R'].map((n, i) => <Avatar key={n} name={n} size={36 + (i % 2) * 4} />)}</div>
+              <h3>Follow people with taste</h3>
+              <p>See what friends watched, like their reviews, and answer in the comments. Spoilers stay blurred until you have seen the film.</p>
             </div>
             <div className="feature">
               <div className="mini">{[22, 34, 18, 46, 30, 52, 38].map((n, i) => <span key={i} className="mini-bar" style={{ height: n }} />)}</div>
-              <h3>Your year in film</h3>
-              <p>Films watched, favourite genres and directors, busiest month and your longest streak.</p>
+              <h3>Get a year in review</h3>
+              <p>Films watched, favourite genres and directors, your busiest month and longest streak.</p>
             </div>
           </section>
         </>

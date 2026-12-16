@@ -6,17 +6,31 @@ import { hueFor, posterSpec, ratingFromClick } from '../util.js';
 export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
-      <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="12" y="14" width="40" height="36" rx="6" fill="none" stroke="#ff5a36" strokeWidth="4" />
-        <path d="M4 32h56" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="40" cy="32" r="6.5" fill="#ff5a36" stroke="var(--bg)" strokeWidth="3" />
+      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="var(--accent)" />
+        <rect x="8" y="6" width="16" height="20" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
+        <path d="M8 12h16M8 20h16" stroke="#fff" strokeWidth="2" />
+        <circle cx="16" cy="16" r="2" fill="var(--flash)" />
       </svg>
-      {text && (
-        <span className="logo-text">
-          Frame<b>line</b>
-        </span>
-      )}
+      {text && <span className="logo-text">Frameline</span>}
     </span>
+  );
+}
+
+/** A strip of 35mm film: sprocket holes top and bottom, frame numbers, posters in the frames. */
+export function FilmStrip({ films }) {
+  const loop = [...films, ...films];
+  return (
+    <div className="strip" aria-hidden="true">
+      <div className="strip-track">
+        {loop.map((f, i) => (
+          <Link key={i} to={`/film/${f.id}`} className="frame" tabIndex={-1}>
+            <Poster film={f} />
+            <span className="frame-no">{String((i % films.length) + 1).padStart(2, '0')}A</span>
+          </Link>
+        ))}
+      </div>
+    </div>
   );
 }
 

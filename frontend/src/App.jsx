@@ -55,7 +55,7 @@ function Header({ onLog }) {
           <>
             <button className="btn primary small-btn" onClick={onLog}>＋ Log</button>
             <Link to="/notifications" className="bell" aria-label={`Notifications (${user.unreadNotifications} unread)`}>
-              🔔{user.unreadNotifications > 0 && <span className="badge">{user.unreadNotifications}</span>}
+              <Ico d={ICONS.bell} />{user.unreadNotifications > 0 && <span className="badge">{user.unreadNotifications}</span>}
             </Link>
             <div className="menu">
               <Link to={`/u/${user.username}`} aria-label="My profile"><Avatar name={user.displayName} size={32} /></Link>
@@ -80,15 +80,26 @@ function Header({ onLog }) {
   );
 }
 
+function Ico({ d }) {
+  return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
+}
+const ICONS = {
+  home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+  films: 'M4 4h16v16H4zM4 9h16M4 15h16M9 4v16M15 4v16',
+  lists: 'M8 6h12M8 12h12M8 18h12M3.5 6h.01M3.5 12h.01M3.5 18h.01',
+  me: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0',
+  bell: 'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0',
+};
+
 function BottomNav({ onLog }) {
   const { user } = useAuth();
   return (
     <nav className="bottom-nav" aria-label="Mobile">
-      <NavLink to="/" end>🏠<span>Home</span></NavLink>
-      <NavLink to="/films">🎞️<span>Films</span></NavLink>
+      <NavLink to="/" end><Ico d={ICONS.home} /><span>Home</span></NavLink>
+      <NavLink to="/films"><Ico d={ICONS.films} /><span>Films</span></NavLink>
       <button onClick={user ? onLog : undefined} aria-label="Log a film" className="fab">＋</button>
-      <NavLink to="/lists">📋<span>Lists</span></NavLink>
-      <NavLink to={user ? `/u/${user.username}` : '/login'}>👤<span>{user ? 'Me' : 'Sign in'}</span></NavLink>
+      <NavLink to="/lists"><Ico d={ICONS.lists} /><span>Lists</span></NavLink>
+      <NavLink to={user ? `/u/${user.username}` : '/login'}><Ico d={ICONS.me} /><span>{user ? 'Me' : 'Sign in'}</span></NavLink>
     </nav>
   );
 }
