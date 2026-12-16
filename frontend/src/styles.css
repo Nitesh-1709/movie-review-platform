@@ -447,8 +447,9 @@ html, body { overflow-x: clip; }
 /* logo */
 .logo { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; }
 .logo-mark { flex: none; transition: transform .5s var(--ease), border-radius .3s; }
-.logo-dot { transition: translate .5s var(--ease); }
-.logo:hover .logo-mark { transform: rotate(-6deg) scale(1.06); }
-.logo:hover .logo-dot { translate: -9px 0; }
+.logo-corners { transform-box: fill-box; transform-origin: center; transition: transform .5s var(--ease); }
+.logo-play { transition: translate .4s var(--ease); }
+.logo:hover .logo-corners { transform: scale(1.14); }
+.logo:hover .logo-play { translate: 1.5px 0; }
 .logo-text { font: 400 1.55rem var(--serif); letter-spacing: .09em; text-transform: uppercase; line-height: 1; }
 .logo-text b { font-weight: 400; color: var(--accent); }

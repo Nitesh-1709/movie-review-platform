@@ -7,9 +7,8 @@ export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="logo-mark">
-        <rect width="32" height="32" rx="8" fill="var(--accent)" />
-        <path d="M9 7h6v18H9zM15 7h9v5.5h-9zM15 15h6.5v5H15z" fill="#0a0a0a" />
-        <circle className="logo-dot" cx="23.2" cy="24.2" r="2.4" fill="#0a0a0a" />
+        <path className="logo-corners" d="M4 11V4h7M21 4h7v7M28 21v7h-7M11 28H4v-7" fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="square" />
+        <path className="logo-play" d="M13 10.5L22 16l-9 5.5z" fill="var(--text)" />
       </svg>
       {text && <span className="logo-text">Frame<b>line</b></span>}
     </span>
