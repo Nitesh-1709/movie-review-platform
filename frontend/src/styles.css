@@ -423,9 +423,3 @@ h2, .section-head h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1 var(--serif); lett
 html, body { overflow-x: clip; }
 .rail-head h2 a, .section-head h2 a { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
 .rail-head h2 a:hover { color: var(--accent); }
-
-.hero-nav { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(242,238,232,.45); background: rgba(0,0,0,.35); color: var(--text); font: 400 1.1rem var(--sans); cursor: pointer; backdrop-filter: blur(6px); transition: background .3s, color .3s, border-color .3s, transform .2s; }
-.hero-nav:hover { background: var(--bone); color: #000; border-color: var(--bone); } .hero-nav:active { transform: scale(.9); }
-.hero-count { bottom: 30px; gap: 12px; } .hero-count span { margin-left: 6px; }
-.hero:focus-visible { outline: none; }
-@media (max-width: 760px) { .hero-count { bottom: 92px; } }
