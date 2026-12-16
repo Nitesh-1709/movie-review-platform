@@ -48,13 +48,14 @@ export default function LogModal({ film: initialFilm, entry, onClose, onSaved })
             </div>
           </div>
         )}
-        <label>Your rating
+        <div className="field" role="group" aria-label="Your rating">
+          <span>Your rating</span>
           <div className="rating-row">
             <Stars value={rating} onChange={setRating} size={32} />
             <span className="muted">{rating ? `${rating} / 5` : 'tap a star (half steps allowed)'}</span>
             {rating && <button type="button" className="link-btn" onClick={() => setRating(null)}>clear</button>}
           </div>
-        </label>
+        </div>
         <label>Watched on
           <input type="date" value={watchedOn} max={today()} onChange={(e) => setWatchedOn(e.target.value)} required />
         </label>
