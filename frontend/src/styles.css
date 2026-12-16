@@ -331,7 +331,7 @@ h2, .section-head h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1 var(--serif); lett
 .hero .actions { animation: fade-up .9s var(--ease) .7s both; }
 .hero-count { position: absolute; left: max(32px, calc(50vw - 608px)); bottom: 38px; z-index: 3; display: flex; align-items: center; gap: 16px; font: 400 1.1rem var(--serif); letter-spacing: .1em; }
 .hero-count .bar { width: min(220px, 30vw); height: 2px; background: rgba(255,255,255,.25); overflow: hidden; } .hero-count .bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: fill 10s linear both; }
-.hero:hover .hero-count .bar i { animation-play-state: paused; }
+
 @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .hero-pick { position: absolute; right: max(32px, calc(50vw - 608px)); bottom: 30px; display: flex; gap: 10px; z-index: 3; }
 .hero-pick button { width: 92px; aspect-ratio: 16/10; padding: 0; border: 0; border-radius: 2px; overflow: hidden; cursor: pointer; background: #000; opacity: .5; outline: 2px solid transparent; outline-offset: 3px; transition: opacity .3s, transform .35s var(--ease), outline-color .3s; }

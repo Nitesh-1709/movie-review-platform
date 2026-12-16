@@ -29,7 +29,7 @@ function Hero({ films, user }) {
   }, [paused, reduce, films.length]);
   const f = films[i];
   return (
-    <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
+    <section className="hero" aria-roledescription="carousel" aria-label="Featured films">
       {films.map((x, n) => (
         <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
       ))}
@@ -38,7 +38,7 @@ function Hero({ films, user }) {
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
         <h1 aria-label={f.title}>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
         <p className="hero-tag">{f.tagline || f.description}</p>
-        <div className="actions left wrap">
+        <div className="actions left wrap" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
           <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
           {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)}>Watch trailer</button>}
           {!user && <Link to="/register" className="btn big">Start your diary</Link>}
