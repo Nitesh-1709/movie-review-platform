@@ -6,13 +6,12 @@ import { backdropSrc, formatDate, hueFor, posterSpec, posterSrc, ratingFromClick
 export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
-      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="3" fill="var(--accent)" stroke="#0b0f1c" strokeWidth="2" />
-        <rect x="8" y="6" width="16" height="20" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
-        <path d="M8 12h16M8 20h16" stroke="#fff" strokeWidth="2" />
-        <circle cx="16" cy="16" r="2" fill="var(--flash)" />
+      <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="logo-mark">
+        <rect width="32" height="32" rx="8" fill="var(--accent)" />
+        <path d="M9 7h6v18H9zM15 7h9v5.5h-9zM15 15h6.5v5H15z" fill="#0a0a0a" />
+        <circle className="logo-dot" cx="23.2" cy="24.2" r="2.4" fill="#0a0a0a" />
       </svg>
-      {text && <span className="logo-text">Frameline</span>}
+      {text && <span className="logo-text">Frame<b>line</b></span>}
     </span>
   );
 }
