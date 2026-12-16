@@ -61,7 +61,7 @@ function CatalogueEmpty({ user }) {
   return (
     <section className="empty-hero">
       <h1>The film catalogue is on its way.</h1>
-      <p className="lead">Marquee fills itself with real, current films from TMDB. It hasn't been connected yet, or the first import is still running.</p>
+      <p className="lead">Frameline fills itself with real, current films from TMDB. It hasn't been connected yet, or the first import is still running.</p>
       {user?.role === 'ADMIN'
         ? <p>Add <code>TMDB_TOKEN</code> to your <code>.env</code>, restart the API, then open <Link to="/admin">Admin</Link> to run a sync.</p>
         : <p>Check back in a minute. Your diary will be ready when the films are.</p>}

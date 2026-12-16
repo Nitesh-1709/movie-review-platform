@@ -240,7 +240,7 @@ a { color: inherit; }
 .topbar.solid { background: rgba(10,10,10,.92); backdrop-filter: blur(14px); padding-block: 10px; border-bottom: 1px solid var(--line); }
 .logo { color: var(--text); gap: 10px; }
 .logo-text { font: 400 1.5rem var(--serif); letter-spacing: .06em; text-transform: uppercase; }
-
+.logo svg rect:first-child { fill: var(--accent); } .logo svg rect:not(:first-child), .logo svg path { stroke: #000; } .logo svg circle { fill: #000; }
 .main-nav a { font: 600 .78rem var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); padding: 8px 14px; background: none; border-radius: 0; position: relative; transition: color .25s; }
 .main-nav a::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .35s var(--ease); }
 .main-nav a:hover, .main-nav a.active { color: var(--text); background: none; } .main-nav a:hover::after, .main-nav a.active::after { transform: scaleX(1); }
@@ -359,7 +359,7 @@ h2, .section-head h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1 var(--serif); lett
 .rec { display: block; } .why { margin: 6px 0 0; padding-left: 16px; color: var(--muted); font-size: .76rem; }
 .shelf { margin: 0 0 64px; }
 .join-band { position: relative; margin: 24px 0 72px; padding: clamp(36px, 6vw, 80px); background: var(--accent); color: #000; border-radius: 4px; overflow: hidden; }
-.join-band::before { content: 'MARQUEE'; position: absolute; right: -2%; bottom: -14%; font: 400 clamp(8rem, 22vw, 22rem)/1 var(--serif); color: rgba(0,0,0,.1); pointer-events: none; }
+.join-band::before { content: 'FRAMELINE'; position: absolute; right: -2%; bottom: -14%; font: 400 clamp(8rem, 22vw, 22rem)/1 var(--serif); color: rgba(0,0,0,.1); pointer-events: none; }
 .join-band > * { position: relative; z-index: 1; } .join-band h2 { font-size: clamp(2.6rem, 6vw, 5.4rem); max-width: 12ch; color: #000; } .join-band .lead { color: rgba(0,0,0,.75); }
 .join-band .btn { border-color: #000; color: #000; background-image: linear-gradient(#000, #000); } .join-band .btn:hover { color: var(--accent); border-color: #000; } .join-band .btn.primary { background-color: #000; color: var(--bone); } .join-band .btn.primary:hover { color: #000; background-image: linear-gradient(var(--bone), var(--bone)); }
 .empty-hero { padding: 22vh 0 8vh; max-width: 760px; }

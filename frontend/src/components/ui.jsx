@@ -7,11 +7,12 @@ export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="4" fill="var(--accent)" />
-        {[6, 11, 16, 21, 26].map((x) => <g key={x}><circle cx={x} cy="3.6" r="1.25" fill="#000" /><circle cx={x} cy="28.4" r="1.25" fill="#000" /></g>)}
-        <path d="M8.5 23V10l7.5 8.5L23.5 10v13" fill="none" stroke="#000" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+        <rect width="32" height="32" rx="3" fill="var(--accent)" stroke="#0b0f1c" strokeWidth="2" />
+        <rect x="8" y="6" width="16" height="20" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
+        <path d="M8 12h16M8 20h16" stroke="#fff" strokeWidth="2" />
+        <circle cx="16" cy="16" r="2" fill="var(--flash)" />
       </svg>
-      {text && <span className="logo-text">Marquee</span>}
+      {text && <span className="logo-text">Frameline</span>}
     </span>
   );
 }

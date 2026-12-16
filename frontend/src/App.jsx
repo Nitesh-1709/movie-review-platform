@@ -40,7 +40,7 @@ function Header({ onLog }) {
   useEffect(() => { const f = () => setScrolled(window.scrollY > 24); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   return (
     <header className={'topbar' + (scrolled ? ' solid' : '')}>
-      <Link to="/" aria-label="Marquee home"><Logo /></Link>
+      <Link to="/" aria-label="Frameline home"><Logo /></Link>
       <nav className="main-nav" aria-label="Main">
         <NavLink to="/films">Films</NavLink>
         <NavLink to="/lists">Lists</NavLink>
@@ -175,7 +175,7 @@ export default function App() {
       </main>
       <footer className="footer">
         <Logo size={20} />
-        <p className="muted small">Film data and images are provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Marquee is not affiliated with any other film site.</p>
+        <p className="muted small">Film data and images are provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Frameline is not affiliated with any other film site.</p>
       </footer>
       <BottomNav onLog={() => setLogging(true)} />
       {logging && <LogModal onClose={() => setLogging(false)} onSaved={() => window.dispatchEvent(new Event('frameline:changed'))} />}
