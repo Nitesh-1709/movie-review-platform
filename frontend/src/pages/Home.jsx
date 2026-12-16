@@ -26,10 +26,11 @@ function Hero({ films, user }) {
     if (paused || reduce || films.length < 2) return undefined;
     const t = setInterval(() => setI((n) => (n + 1) % films.length), 8000);
     return () => clearInterval(t);
-  }, [paused, reduce, films.length]);
+  }, [paused, reduce, films.length, i]);
+  const go = (d) => setI((n) => (n + d + films.length) % films.length);
   const f = films[i];
   return (
-    <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
+    <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films" tabIndex={0} onKeyDown={(e) => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); }} onTouchStart={(e) => { e.currentTarget.dataset.x = e.touches[0].clientX; }} onTouchEnd={(e) => { const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.x || 0); if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1); }}>
       {films.map((x, n) => (
         <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
       ))}
@@ -44,7 +45,7 @@ function Hero({ films, user }) {
           {!user && <Link to="/register" className="btn big">Start your diary</Link>}
         </div>
       </div>
-      <div className="hero-count" aria-hidden="true"><span>{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar"><i key={(paused ? 'p' : 'r') + i} /></div></div>
+      <div className="hero-count"><button className="hero-nav" aria-label="Previous featured film" onClick={() => go(-1)}>←</button><button className="hero-nav" aria-label="Next featured film" onClick={() => go(1)}>→</button><span aria-hidden="true">{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar" aria-hidden="true"><i key={(paused ? 'p' : 'r') + i} /></div></div>
       <div className="hero-pick" role="tablist" aria-label="Choose a featured film">
         {films.map((x, n) => (
           <button key={x.id} role="tab" aria-selected={n === i} aria-label={x.title} className={n === i ? 'on' : ''} onClick={() => setI(n)}>
