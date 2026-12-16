@@ -23,14 +23,35 @@ function Hero({ films, user }) {
   const [trailer, setTrailer] = useState(false);
   const heroRef = useRef(null);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const pointer = useRef({ x: -1, y: -1 });
+  const elapsed = useRef(0);
+  const trailerOpen = useRef(false);
+  trailerOpen.current = trailer;
+
+  // Track the pointer so a cursor that is resting still is still known to be on a button.
   useEffect(() => {
-    if (paused || reduce || films.length < 2) return undefined;
+    const move = (e) => { pointer.current = { x: e.clientX, y: e.clientY }; };
+    window.addEventListener('pointermove', move, { passive: true });
+    window.addEventListener('pointerdown', move, { passive: true });
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerdown', move); };
+  }, []);
+  useEffect(() => { elapsed.current = 0; }, [i]);
+
+  // Every 200 ms: if the cursor is on View film / Watch trailer / Start your diary (or the trailer is open), hold.
+  // Otherwise count up, and move to the next film after 10 seconds.
+  useEffect(() => {
+    if (reduce || films.length < 2) return undefined;
     const t = setInterval(() => {
-      if (heroRef.current?.querySelector('.actions .btn:hover')) return; // cursor is resting on a button
-      setI((n) => (n + 1) % films.length);
-    }, 10000);
+      const { x, y } = pointer.current;
+      const under = x >= 0 ? document.elementFromPoint(x, y) : null;
+      const hold = trailerOpen.current || !!under?.closest('.hero .actions .btn') || !!heroRef.current?.querySelector('.actions .btn:focus-visible');
+      setPaused(hold);
+      if (hold) return;
+      elapsed.current += 200;
+      if (elapsed.current >= 10000) { elapsed.current = 0; setI((n) => (n + 1) % films.length); }
+    }, 200);
     return () => clearInterval(t);
-  }, [paused, reduce, films.length]);
+  }, [reduce, films.length]);
   const f = films[i];
   return (
     <section className="hero" ref={heroRef} aria-roledescription="carousel" aria-label="Featured films">
@@ -43,12 +64,12 @@ function Hero({ films, user }) {
         <h1 aria-label={f.title}>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
         <p className="hero-tag">{f.tagline || f.description}</p>
         <div className="actions left wrap">
-          <Link to={`/film/${f.id}`} className="btn primary big" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>View film</Link>
-          {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>Watch trailer</button>}
-          {!user && <Link to="/register" className="btn big" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>Start your diary</Link>}
+          <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
+          {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)}>Watch trailer</button>}
+          {!user && <Link to="/register" className="btn big">Start your diary</Link>}
         </div>
       </div>
-      <div className="hero-count" aria-hidden="true"><span>{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar"><i key={(paused ? 'p' : 'r') + i} /></div></div>
+      <div className="hero-count" aria-hidden="true"><span>{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar"><i key={i} style={{ animationPlayState: paused ? 'paused' : 'running' }} /></div></div>
       <div className="hero-pick" role="tablist" aria-label="Choose a featured film">
         {films.map((x, n) => (
           <button key={x.id} role="tab" aria-selected={n === i} aria-label={x.title} className={n === i ? 'on' : ''} onClick={() => setI(n)}>
