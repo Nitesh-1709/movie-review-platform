@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get } from '../api.js';
 import { useAuth } from '../auth.jsx';
@@ -21,15 +21,19 @@ function Hero({ films, user }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [trailer, setTrailer] = useState(false);
+  const heroRef = useRef(null);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   useEffect(() => {
     if (paused || reduce || films.length < 2) return undefined;
-    const t = setInterval(() => setI((n) => (n + 1) % films.length), 10000);
+    const t = setInterval(() => {
+      if (heroRef.current?.querySelector('.actions .btn:hover')) return; // cursor is resting on a button
+      setI((n) => (n + 1) % films.length);
+    }, 10000);
     return () => clearInterval(t);
   }, [paused, reduce, films.length]);
   const f = films[i];
   return (
-    <section className="hero" aria-roledescription="carousel" aria-label="Featured films">
+    <section className="hero" ref={heroRef} aria-roledescription="carousel" aria-label="Featured films">
       {films.map((x, n) => (
         <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
       ))}
@@ -38,10 +42,10 @@ function Hero({ films, user }) {
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
         <h1 aria-label={f.title}>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
         <p className="hero-tag">{f.tagline || f.description}</p>
-        <div className="actions left wrap" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-          <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
-          {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)}>Watch trailer</button>}
-          {!user && <Link to="/register" className="btn big">Start your diary</Link>}
+        <div className="actions left wrap">
+          <Link to={`/film/${f.id}`} className="btn primary big" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>View film</Link>
+          {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>Watch trailer</button>}
+          {!user && <Link to="/register" className="btn big" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>Start your diary</Link>}
         </div>
       </div>
       <div className="hero-count" aria-hidden="true"><span>{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar"><i key={(paused ? 'p' : 'r') + i} /></div></div>
