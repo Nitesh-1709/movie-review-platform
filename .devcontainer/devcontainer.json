@@ -1,0 +1,25 @@
+{
+  "name": "Frameline (Java 21 + Node + MySQL)",
+  "dockerComposeFile": "docker-compose.yml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/frameline",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "20" }
+  },
+  "forwardPorts": [5173, 8080],
+  "portsAttributes": {
+    "5173": { "label": "Frameline (React)", "onAutoForward": "openBrowser" },
+    "8080": { "label": "Frameline API" }
+  },
+  "remoteEnv": {
+    "DB_URL": "jdbc:mysql://db:3306/frameline?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=UTC",
+    "DB_USER": "root",
+    "DB_PASSWORD": "frameline-dev"
+  },
+  "postCreateCommand": "cd frontend && npm install && cd ../backend && mvn -q -DskipTests dependency:go-offline",
+  "customizations": {
+    "vscode": {
+      "extensions": ["vscjava.vscode-java-pack", "vmware.vscode-boot-dev-pack", "dbaeumer.vscode-eslint"]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# Dev-only stack for GitHub Codespaces / Dev Containers. The MySQL password below is a throwaway value for
+# an ephemeral container that is not exposed publicly - never reuse it anywhere real.
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/java:1-21-bookworm
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/frameline:cached
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: frameline-dev
+      MYSQL_DATABASE: frameline
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pframeline-dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - dbdata:/var/lib/mysql
+volumes:
+  dbdata:
