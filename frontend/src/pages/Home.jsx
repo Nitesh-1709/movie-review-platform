@@ -114,7 +114,6 @@ export default function Home({ onLog }) {
               {shelves.popular.slice(0, 14).map((x) => (
                 <Link key={x.id} to={`/film/${x.id}`} className="tick" tabIndex={n === 1 ? -1 : 0}>
                   {x.title}
-                  {x.tmdbRating != null && <small className={x.tmdbRating >= 7 ? 'up' : 'down'}>{x.tmdbRating >= 7 ? '▲' : '▼'} {x.tmdbRating.toFixed(1)}</small>}
                   <i />
                 </Link>
               ))}

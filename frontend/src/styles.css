@@ -340,8 +340,8 @@ h2, .section-head h2 { font: 400 clamp(1.8rem, 3vw, 2.6rem)/1 var(--serif); lett
 
 /* giant outlined title ticker */
 .ticker { margin: 0 calc(50% - 50vw) 64px; overflow: hidden; border-block: 1px solid var(--line); padding: 10px 0; }
-.ticker-track { display: flex; width: max-content; animation: tick 80s linear infinite; }
-.ticker:hover .ticker-track { animation-play-state: paused; }
+.ticker-track { display: flex; width: max-content; animation: tick 120s linear infinite; }
+
 .ticker span { display: flex; flex: none; }
 .ticker b { display: flex; align-items: center; gap: 36px; padding-left: 36px; font: 400 clamp(3rem, 7vw, 6rem)/1 var(--serif); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; color: transparent; -webkit-text-stroke: 1px rgba(242,238,232,.38); transition: color .3s, -webkit-text-stroke-color .3s; }
 .ticker b:hover { color: var(--text); -webkit-text-stroke-color: var(--text); }
