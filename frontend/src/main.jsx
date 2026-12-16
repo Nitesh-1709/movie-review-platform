@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './auth.jsx';
 import { ToastProvider } from './toast.jsx';
+import '@fontsource-variable/syne';
 import '@fontsource/instrument-serif';
 import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource-variable/instrument-sans';

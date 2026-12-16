@@ -4,9 +4,9 @@ import { get, post, put } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
 import LogModal from '../components/LogModal.jsx';
-import { Empty, Histogram, Loading, Poster, Stars, TrailerModal } from '../components/ui.jsx';
+import { Empty, Histogram, Loading, Poster, Shards, Stars, TrailerModal } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
-import { backdropSrc, runtimeText } from '../util.js';
+import { runtimeText } from '../util.js';
 
 export default function Film() {
   const { id } = useParams();
@@ -52,8 +52,7 @@ export default function Film() {
   return (
     <>
       <section className="film-hero">
-        {f.backdropPath && <img className="film-backdrop" src={backdropSrc(f.backdropPath)} alt="" fetchpriority="high" />}
-        <div className="film-shade" />
+        {f.backdropPath && <Shards path={f.backdropPath} variant="film" />}
         <div className="film-hero-in">
           <Poster film={f} size="lg" />
           <div className="film-main">

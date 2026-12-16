@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { get } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
-import { Empty, FilmCard, Loading, Poster, Rail, TrailerModal } from '../components/ui.jsx';
+import { Empty, FilmCard, Loading, Poster, Rail, Shards, TrailerModal } from '../components/ui.jsx';
 import { backdropSrc, runtimeText } from '../util.js';
 
 function ListCard({ l }) {
@@ -30,18 +30,15 @@ function Hero({ films, user }) {
   const f = films[i];
   return (
     <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
-      {films.map((x, n) => (
-        <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
-      ))}
-      <div className="hero-shade" />
+      <Shards path={f.backdropPath} key={'s' + f.id} />
       <div className="hero-body" key={f.id}>
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
         <h1>{f.title}</h1>
         {f.tagline ? <p className="hero-tag">{f.tagline}</p> : <p className="hero-tag">{f.description}</p>}
         <div className="actions left wrap">
           <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
-          {f.trailerKey && <button className="btn ghost big" onClick={() => setTrailer(true)}>Watch trailer</button>}
-          {!user && <Link to="/register" className="btn ghost big">Start your diary</Link>}
+          {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)}>Watch trailer</button>}
+          {!user && <Link to="/register" className="btn big">Start your diary</Link>}
         </div>
       </div>
       <div className="hero-pick" role="tablist" aria-label="Choose a featured film">

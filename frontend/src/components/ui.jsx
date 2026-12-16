@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, qs } from '../api.js';
-import { formatDate, hueFor, posterSpec, posterSrc, ratingFromClick } from '../util.js';
+import { backdropSrc, formatDate, hueFor, posterSpec, posterSrc, ratingFromClick } from '../util.js';
 
 export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
       <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="var(--accent)" />
+        <rect width="32" height="32" rx="3" fill="var(--accent)" stroke="#0b0f1c" strokeWidth="2" />
         <rect x="8" y="6" width="16" height="20" rx="1.5" fill="none" stroke="#fff" strokeWidth="2" />
         <path d="M8 12h16M8 20h16" stroke="#fff" strokeWidth="2" />
         <circle cx="16" cy="16" r="2" fill="var(--flash)" />
@@ -93,10 +93,13 @@ export function Poster({ film, size = 'md' }) {
   );
 }
 
+const TILTS = [-1.8, 1.2, -0.8, 2, -1.2, 0.8, -2.2];
+const PLANES = ['var(--rose)', 'var(--accent)', 'var(--sky)', 'var(--bone)', 'var(--rose)', 'var(--sky)', 'var(--accent)'];
+
 export function FilmCard({ film }) {
   const soon = film.releaseDate && film.releaseDate > new Date().toISOString().slice(0, 10);
   return (
-    <Link to={`/film/${film.id}`} className="film-card" aria-label={`${film.title} (${film.year ?? 'TBA'})`}>
+    <Link to={`/film/${film.id}`} className="film-card" style={{ '--tilt': TILTS[film.id % TILTS.length] + 'deg', '--plane': PLANES[film.id % PLANES.length] }} aria-label={`${film.title} (${film.year ?? 'TBA'})`}>
       <Poster film={film} />
       <div className="film-hover">
         <span>{film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : film.tmdbRating ? `TMDB ${film.tmdbRating.toFixed(1)}` : soon ? 'Coming soon' : 'Not rated yet'}</span>
@@ -111,6 +114,24 @@ export function FilmCard({ film }) {
         <span className="muted small">{soon ? `Opens ${formatDate(film.releaseDate)}` : film.year}</span>
       </div>
     </Link>
+  );
+}
+
+/** One backdrop broken into cubist planes: three crops of the same still, re-assembled with flat colour shapes on top. */
+export function Shards({ path, variant = 'hero' }) {
+  const url = `url(${backdropSrc(path)})`;
+  return (
+    <div className={'shards ' + variant} aria-hidden="true">
+      <div className="shard-set">
+        <span className="shard s1" style={{ backgroundImage: url }} />
+        <span className="shard s2" style={{ backgroundImage: url }} />
+        <span className="shard s3" style={{ backgroundImage: url }} />
+        <span className="blob b1" />
+        <span className="blob b2" />
+        <span className="blob b3" />
+        <span className="blob b4" />
+      </div>
+    </div>
   );
 }
 
