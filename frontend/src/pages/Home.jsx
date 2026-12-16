@@ -36,7 +36,7 @@ function Hero({ films, user }) {
       <div className="hero-shade" />
       <div className="hero-body" key={f.id}>
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
-        <h1>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
+        <h1 aria-label={f.title}>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
         <p className="hero-tag">{f.tagline || f.description}</p>
         <div className="actions left wrap">
           <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
