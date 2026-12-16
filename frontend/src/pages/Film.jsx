@@ -6,6 +6,7 @@ import Entry from '../components/Entry.jsx';
 import LogModal from '../components/LogModal.jsx';
 import { Empty, ErrorNote, Histogram, Loading, Poster, Stars } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
+import { posterSpec } from '../util.js';
 
 export default function Film() {
   const { id } = useParams();
@@ -49,7 +50,7 @@ export default function Film() {
 
   return (
     <>
-      <section className="film-hero">
+      <section className="film-hero" style={{ '--glow': posterSpec(f.title).palette[1] }}>
         <Poster film={f} size="lg" />
         <div className="film-main">
           <h1>{f.title} <span className="muted year">{f.year}</span></h1>

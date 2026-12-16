@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, qs } from '../api.js';
-import { hueFor, ratingFromClick } from '../util.js';
+import { hueFor, posterSpec, ratingFromClick } from '../util.js';
 
 export function Logo({ size = 28, text = true }) {
   return (
     <span className="logo">
       <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="12" y="14" width="40" height="36" rx="6" fill="none" stroke="#f5a524" strokeWidth="4" />
+        <rect x="12" y="14" width="40" height="36" rx="6" fill="none" stroke="#ff5a36" strokeWidth="4" />
         <path d="M4 32h56" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="40" cy="32" r="6.5" fill="#f5a524" stroke="var(--bg)" strokeWidth="3" />
+        <circle cx="40" cy="32" r="6.5" fill="#ff5a36" stroke="var(--bg)" strokeWidth="3" />
       </svg>
       {text && (
         <span className="logo-text">
@@ -20,37 +20,86 @@ export function Logo({ size = 28, text = true }) {
   );
 }
 
-/** Generated poster: a colour derived from the title, framed like a film cell. */
-export function Poster({ film, size = 'md' }) {
-  const h = hueFor(film.title);
-  const style = {
-    background: `linear-gradient(155deg, hsl(${h} 55% 34%), hsl(${(h + 40) % 360} 60% 14%))`,
-  };
+/** One shared grain filter for every generated poster. Rendered once, near the top of <App />. */
+export function PosterDefs() {
   return (
-    <div className={'poster ' + size} style={style} aria-hidden="true">
-      <span className="poster-year">{film.year}</span>
-      <span className="poster-title">{film.title}</span>
-      <span className="poster-lang">{film.language}</span>
+    <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="fl-grain" x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" result="n" />
+          <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.9 -0.25" />
+        </filter>
+      </defs>
+    </svg>
+  );
+}
+
+function Art({ t, c1, c2, bg, ink, seed }) {
+  const r = (n, m = 1) => ((seed >>> n) & 255) / 255 * m;
+  switch (t) {
+    case 0: // sun over water
+      return (<g><circle cx={70 + r(0, 60)} cy="112" r="54" fill={c1} />{[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x="0" y={176 + i * 12} width="200" height={7 - i * 0.8} fill={c2} opacity={0.85 - i * 0.12} />)}</g>);
+    case 1: // arches
+      return (<g><path d="M30 214V122a70 70 0 0 1 140 0v92z" fill={c1} /><path d="M54 214V126a46 46 0 0 1 92 0v88z" fill={c2} /><path d="M78 214V130a22 22 0 0 1 44 0v84z" fill={bg} /></g>);
+    case 2: // diagonal split
+      return (<g><polygon points="0,0 200,0 200,110 0,214" fill={c1} /><circle cx={120 + r(0, 40)} cy="86" r="34" fill={c2} /></g>);
+    case 3: // dot grid and disc
+      return (<g>{Array.from({ length: 6 * 8 }, (_, i) => <circle key={i} cx={20 + (i % 6) * 32} cy={18 + Math.floor(i / 6) * 26} r="3" fill={c2} opacity=".55" />)}<circle cx={100} cy={104} r={58 + r(0, 14)} fill={c1} /></g>);
+    case 4: // mountains
+      return (<g><polygon points="-10,216 72,96 154,216" fill={c1} /><polygon points="60,216 140,64 216,216" fill={c2} opacity=".92" /><circle cx={150} cy={44} r="15" fill={ink} /></g>);
+    case 5: // city bars
+      return (<g>{Array.from({ length: 9 }, (_, i) => { const h = 60 + r(i * 3, 120); return <rect key={i} x={i * 22 + 1} y={216 - h} width="20" height={h} fill={i % 2 ? c1 : c2} />; })}</g>);
+    case 6: // rings
+      return (<g>{[78, 58, 38, 18].map((rad, i) => <circle key={rad} cx={138} cy={92} r={rad} fill={i % 2 ? c2 : c1} />)}</g>);
+    default: // rays
+      return (<g>{Array.from({ length: 10 }, (_, i) => { const a1 = (i / 10) * Math.PI, a2 = ((i + 0.5) / 10) * Math.PI; return <polygon key={i} points={`100,-10 ${100 + Math.cos(a1) * 320},${-10 + Math.sin(a1) * 320} ${100 + Math.cos(a2) * 320},${-10 + Math.sin(a2) * 320}`} fill={c1} opacity={0.55} />; })}<circle cx="100" cy="-6" r="54" fill={c2} /></g>);
+  }
+}
+
+/** Generated poster: original artwork from the title, so every film has its own look without copying real posters. */
+export function Poster({ film, size = 'md' }) {
+  const { palette, template, seed, lines, size: fs } = posterSpec(film.title);
+  const [bg, c1, c2, ink] = palette;
+  const lead = fs * 0.92;
+  const baseY = 286 - (lines.length - 1) * lead;
+  return (
+    <div className={'poster ' + size} aria-hidden="true">
+      <svg viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" role="presentation">
+        <rect width="200" height="300" fill={bg} />
+        <Art t={template} c1={c1} c2={c2} bg={bg} ink={ink} seed={seed} />
+        <defs>
+          <linearGradient id={`fade-${film.id ?? seed}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={bg} stopOpacity="0" />
+            <stop offset=".55" stopColor={bg} stopOpacity=".92" />
+            <stop offset="1" stopColor={bg} stopOpacity="1" />
+          </linearGradient>
+        </defs>
+        <rect x="0" y="150" width="200" height="150" fill={`url(#fade-${film.id ?? seed})`} />
+        <text x="16" y="27" className="p-meta" fill={ink}>{film.year}</text>
+        <text x="184" y="27" className="p-meta" fill={ink} textAnchor="end">{(film.language || '').toUpperCase()}</text>
+        {lines.map((l, i) => (
+          <text key={i} x="16" y={baseY + i * lead} className="p-title" fontSize={fs} fill={ink}>{l}</text>
+        ))}
+        <rect x="8" y="8" width="184" height="284" fill="none" stroke={ink} strokeOpacity=".28" strokeWidth="1" />
+        <rect width="200" height="300" filter="url(#fl-grain)" opacity=".16" />
+      </svg>
     </div>
   );
 }
 
 export function FilmCard({ film, extra }) {
   return (
-    <Link to={`/film/${film.id}`} className="film-card" title={`${film.title} (${film.year})`}>
+    <Link to={`/film/${film.id}`} className="film-card" aria-label={`${film.title} (${film.year})`}>
       <Poster film={film} />
-      <div className="film-card-info">
-        <strong>{film.title}</strong>
-        <span className="muted">
-          {film.year} · {film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : 'Not rated yet'}
+      <div className="film-hover">
+        <span>{film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : 'Not rated yet'}</span>
+        <span className="flags">
+          {film.watched && <span title="Watched">●</span>}
+          {film.liked && <span title="Liked" className="heart">♥</span>}
+          {film.watchlist && <span title="On your watchlist">＋</span>}
         </span>
-        {extra}
       </div>
-      <div className="film-flags">
-        {film.watched && <span title="Watched">●</span>}
-        {film.liked && <span title="Liked" className="heart">♥</span>}
-        {film.watchlist && <span title="On your watchlist">＋</span>}
-      </div>
+      {extra}
     </Link>
   );
 }

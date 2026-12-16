@@ -34,37 +34,41 @@ export default function Films() {
     timer.current = setTimeout(() => set('q', v.trim()), 250); // live search
   }
   const sel = (k, label, options, fmt = (x) => x) => (
-    <label className="filter">{label}
-      <select value={params.get(k) || ''} onChange={(e) => set(k, e.target.value)}>
-        <option value="">Any</option>
-        {options.map((o) => <option key={o} value={o}>{fmt(o)}</option>)}
-      </select>
-    </label>
+    <select className={params.get(k) ? 'set' : ''} aria-label={label} value={params.get(k) || ''} onChange={(e) => set(k, e.target.value)}>
+      <option value="">{label}</option>
+      {options.map((o) => <option key={o} value={o}>{fmt(o)}</option>)}
+    </select>
   );
   const active = ['q', 'genre', 'decade', 'language', 'director', 'minRating'].some((k) => params.get(k));
+  const genre = params.get('genre') || '';
 
   return (
     <>
-      <h1>Films</h1>
-      <div className="filters">
-        <label className="filter grow">Search
-          <input type="search" value={text} onChange={(e) => onText(e.target.value)} placeholder="Title, director, genre…" />
-        </label>
-        {facets && sel('genre', 'Genre', facets.genres)}
-        {facets && sel('decade', 'Decade', facets.decades, (d) => d + 's')}
-        {facets && sel('language', 'Language', facets.languages)}
-        {facets && sel('director', 'Director', facets.directors)}
-        {sel('minRating', 'Rating', ['4', '3', '2'], (r) => r + '★ & up')}
-        <label className="filter">Sort
-          <select value={params.get('sort') || 'popular'} onChange={(e) => set('sort', e.target.value)}>
+      <div className="page-title">
+        <h1>Films</h1>
+        {data && <span className="count">{data.total} film{data.total === 1 ? '' : 's'}</span>}
+      </div>
+      <div className="filterbar">
+        <input className="search" type="search" aria-label="Search films" value={text} onChange={(e) => onText(e.target.value)} placeholder="Search by title, director or genre" />
+        {facets && (
+          <div className="genre-row" role="group" aria-label="Genre">
+            <button className={'chip' + (genre ? '' : ' on')} onClick={() => set('genre', '')}>All</button>
+            {facets.genres.map((g) => <button key={g} className={'chip' + (genre === g ? ' on' : '')} onClick={() => set('genre', genre === g ? '' : g)}>{g}</button>)}
+          </div>
+        )}
+        <div className="sel-row">
+          {facets && sel('decade', 'Decade', facets.decades, (d) => d + 's')}
+          {facets && sel('language', 'Language', facets.languages)}
+          {facets && sel('director', 'Director', facets.directors)}
+          {sel('minRating', 'Rating', ['4', '3', '2'], (r) => r + '★ & up')}
+          <select aria-label="Sort" value={params.get('sort') || 'popular'} onChange={(e) => set('sort', e.target.value)}>
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-        </label>
-        {active && <button className="btn ghost small-btn" onClick={() => { setText(''); setParams({}); }}>Clear</button>}
+          {active && <button className="btn ghost small-btn" onClick={() => { setText(''); setParams({}); }}>Clear all</button>}
+        </div>
       </div>
       {!data ? <Loading /> : data.items.length === 0 ? <Empty>No films match those filters.</Empty> : (
         <>
-          <p className="muted">{data.total} film{data.total === 1 ? '' : 's'}</p>
           <div className="grid">{data.items.map((f) => <FilmCard key={f.id} film={f} />)}</div>
           <div className="pager">
             <button className="btn ghost" disabled={page <= 0} onClick={() => set('page', page - 1 || '')}>← Previous</button>

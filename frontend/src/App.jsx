@@ -3,7 +3,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from
 import { post } from './api.js';
 import { useAuth } from './auth.jsx';
 import LogModal from './components/LogModal.jsx';
-import { Avatar, FilmPicker, Loading, Logo } from './components/ui.jsx';
+import { Avatar, FilmPicker, Loading, Logo, PosterDefs } from './components/ui.jsx';
 import Admin from './pages/Admin.jsx';
 import { Forgot, Login, Register } from './pages/AuthPages.jsx';
 import EntryPage from './pages/EntryPage.jsx';
@@ -106,6 +106,7 @@ export default function App() {
 
   return (
     <>
+      <PosterDefs />
       <a href="#main" className="skip">Skip to content</a>
       <Header onLog={() => setLogging(true)} />
       <main id="main" className="page">

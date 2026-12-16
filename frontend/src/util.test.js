@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hueFor, isBlurred, ratingFromClick, starString } from './util.js';
+import { hueFor, isBlurred, posterSpec, ratingFromClick, starString, wrapTitle } from './util.js';
 
 describe('util', () => {
   it('formats half stars', () => {
@@ -29,5 +29,14 @@ describe('util', () => {
     expect(isBlurred(e, { id: 1 })).toBe(false);
     expect(isBlurred({ ...e, viewerWatched: true }, { id: 2 })).toBe(false);
     expect(isBlurred({ ...e, spoiler: false }, { id: 2 })).toBe(false);
+  });
+
+  it('builds the same poster art for the same title and wraps long titles', () => {
+    expect(posterSpec('Inception')).toEqual(posterSpec('Inception'));
+    const w = wrapTitle('The Shawshank Redemption');
+    expect(w.lines.length).toBeGreaterThan(1);
+    expect(w.lines.every((l) => l.length <= 11)).toBe(true);
+    expect(w.size).toBeGreaterThanOrEqual(22);
+    expect(posterSpec('Parasite').template).toBeLessThan(8);
   });
 });

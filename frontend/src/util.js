@@ -49,3 +49,53 @@ export function today() {
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// ---- generated poster art -------------------------------------------------
+// Each palette is [background, accent 1, accent 2, ink]. No violet on purpose.
+export const POSTER_PALETTES = [
+  ['#14213d', '#fca311', '#e5e5e5', '#ffffff'],
+  ['#2b0a0a', '#ff5a36', '#ffb36b', '#fff3e6'],
+  ['#06303a', '#2ec4b6', '#cbf3f0', '#f2fffd'],
+  ['#3b0d11', '#d62839', '#f4d6a0', '#fff4e0'],
+  ['#0f2a1d', '#6fbf73', '#e9f5db', '#f4fff0'],
+  ['#efe2c6', '#d1495b', '#1d3557', '#1d3557'],
+  ['#0b2545', '#13a8d6', '#8da9c4', '#eef4ed'],
+  ['#e0a526', '#1b1b1b', '#fff4d6', '#111111'],
+  ['#f6d7cf', '#e63946', '#1d1d1f', '#1d1d1f'],
+  ['#1f2933', '#f0b429', '#9fb3c8', '#f5f7fa'],
+  ['#0d3b36', '#f4a259', '#8cb369', '#fdf6e3'],
+  ['#161616', '#ff3d3d', '#fafafa', '#ffffff'],
+];
+export const POSTER_TEMPLATES = 8;
+
+function mix(title, salt) {
+  let h = 2166136261 ^ salt;
+  for (let i = 0; i < title.length; i++) { h ^= title.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+  return h >>> 0;
+}
+
+/** Greedy word wrap for the poster title; returns lines and a font size that fits the 200px-wide art. */
+export function wrapTitle(title = '', maxChars = 11) {
+  const words = title.toUpperCase().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if (cur && (cur + ' ' + w).length > maxChars) { lines.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w;
+  }
+  if (cur) lines.push(cur);
+  const longest = Math.max(1, ...lines.map((l) => l.length));
+  const size = Math.max(22, Math.min(44, Math.floor(390 / longest)));
+  return { lines: lines.slice(0, 4), size };
+}
+
+/** Everything the Poster needs, derived only from the title so it never changes between visits. */
+export function posterSpec(title = '') {
+  const a = mix(title, 1), b = mix(title, 2), c = mix(title, 3);
+  return {
+    palette: POSTER_PALETTES[a % POSTER_PALETTES.length],
+    template: b % POSTER_TEMPLATES,
+    seed: c,
+    ...wrapTitle(title),
+  };
+}
