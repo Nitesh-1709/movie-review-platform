@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class FilmsTest extends ApiTestBase {
     @Test
-    void all48FilmsAreSeeded() throws Exception {
+    void testCatalogueIsLoaded() throws Exception {
         JsonNode p = anonymous().getJson("/api/films?size=60");
         assertThat(p.get("total").asInt()).isGreaterThanOrEqualTo(48);
     }

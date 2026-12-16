@@ -3,5 +3,9 @@ spring:
     url: jdbc:h2:mem:frameline;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
     username: sa
     password:
+  flyway:
+    # The test profile adds a small, known catalogue so tests never depend on TMDB or the network.
+    locations: classpath:db/migration,classpath:db/testdata
 frameline:
-  seed-demo: false
+  tmdb:
+    token: ""

@@ -13,16 +13,29 @@ public class FilmService {
     private final FilmRepository films;
     private final FilmStatusRepository statuses;
 
-    public FilmService(ReadModel rm, FilmRepository films, FilmStatusRepository statuses) {
+    private final TmdbSyncService tmdb;
+
+    public FilmService(ReadModel rm, FilmRepository films, FilmStatusRepository statuses, TmdbSyncService tmdb) {
         this.rm = rm;
         this.films = films;
         this.statuses = statuses;
+        this.tmdb = tmdb;
     }
 
     public Page<FilmView> browse(long viewer, String q, String genre, Integer decade, String language, String director,
-                                 Double minRating, String sort, int page, int size) {
+                                 Double minRating, String sort, String window, int page, int size) {
         size = Math.max(1, Math.min(size, 60));
         page = Math.max(0, page);
+        Page<FilmView> first = query(viewer, q, genre, decade, language, director, minRating, sort, window, page, size);
+        // Searching for something we have not imported yet: ask TMDB, import the best matches, and look again.
+        if (page == 0 && q != null && q.trim().length() >= 2 && first.total() < 6 && tmdb.importFromSearch(q.trim()) > 0) {
+            return query(viewer, q, genre, decade, language, director, minRating, sort, window, page, size);
+        }
+        return first;
+    }
+
+    private Page<FilmView> query(long viewer, String q, String genre, Integer decade, String language, String director,
+                                 Double minRating, String sort, String window, int page, int size) {
         StringBuilder where = new StringBuilder(" where 1=1");
         List<Object> args = new ArrayList<>();
         if (q != null && !q.isBlank()) {
@@ -51,12 +64,30 @@ public class FilmService {
             where.append(" and coalesce(r.a, 0) >= ?");
             args.add(minRating);
         }
+        String today = java.time.LocalDate.now().toString();
+        if ("soon".equals(window)) {
+            where.append(" and f.release_date > ?");
+            args.add(java.sql.Date.valueOf(today));
+            sort = "soonest";
+        } else if ("now".equals(window)) {
+            where.append(" and f.release_date <= ? and f.release_date >= ?");
+            args.add(java.sql.Date.valueOf(today));
+            args.add(java.sql.Date.valueOf(java.time.LocalDate.now().minusDays(60)));
+            sort = "popular";
+        } else if (!"newest".equals(sort) && !"oldest".equals(sort) && !"title".equals(sort)) {
+            // Unreleased films only show up under "Coming soon" unless someone is searching for one.
+            if (q == null || q.isBlank()) {
+                where.append(" and (f.release_date is null or f.release_date <= ?)");
+                args.add(java.sql.Date.valueOf(today));
+            }
+        }
         String order = switch (sort == null ? "popular" : sort) {
-            case "rating" -> "coalesce(r.a, 0) desc, coalesce(r.c, 0) desc, f.title";
-            case "newest" -> "f.release_year desc, f.title";
-            case "oldest" -> "f.release_year asc, f.title";
+            case "rating" -> "coalesce(r.a, 0) desc, coalesce(r.c, 0) desc, coalesce(f.tmdb_rating, 0) desc, f.title";
+            case "newest" -> "coalesce(f.release_date, '1800-01-01') desc, f.title";
+            case "oldest" -> "coalesce(f.release_date, '2999-01-01') asc, f.title";
             case "title" -> "f.title asc";
-            default -> "coalesce(r.c, 0) desc, coalesce(r.a, 0) desc, f.title";
+            case "soonest" -> "f.release_date asc, f.popularity desc";
+            default -> "coalesce(r.c, 0) desc, coalesce(f.popularity, 0) desc, f.title";
         };
         Long total = rm.jdbc.queryForObject("select count(*) " + ReadModel.FILM_FROM + where, Long.class,
                 prepend(viewer, args));
@@ -78,13 +109,10 @@ public class FilmService {
     public Facets facets() {
         Set<String> genres = new TreeSet<>();
         rm.jdbc.queryForList("select genres from films", String.class).forEach(g -> genres.addAll(ReadModel.splitGenres(g)));
-        List<String> languages = rm.jdbc.queryForList("select distinct language from films where language is not null order by language", String.class);
-        Set<String> directors = new TreeSet<>();
-        rm.jdbc.queryForList("select director from films where director is not null", String.class)
-                .forEach(d -> Arrays.stream(d.split(",")).map(String::trim).forEach(directors::add));
+        List<String> languages = rm.jdbc.queryForList("select language from films where language is not null group by language order by count(*) desc limit 14", String.class);
         List<Integer> decades = rm.jdbc.queryForList("select distinct release_year from films where release_year is not null", Integer.class)
                 .stream().map(y -> y / 10 * 10).distinct().sorted(Comparator.reverseOrder()).toList();
-        return new Facets(new ArrayList<>(genres), languages, new ArrayList<>(directors), decades);
+        return new Facets(new ArrayList<>(genres), languages, List.of(), decades);
     }
 
     public FilmDetail detail(long id, long viewer) {

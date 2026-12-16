@@ -26,7 +26,14 @@ server:
         secure: ${COOKIE_SECURE:false}
 
 frameline:
-  # Creates demo users, diary entries, lists and follows on first run (only when the users table is empty).
-  seed-demo: ${FRAMELINE_SEED_DEMO:true}
   max-failed-logins: 5
   lock-minutes: 15
+  # First administrator, created on start-up only when no admin exists yet. Leave empty to skip.
+  admin:
+    username: ${FRAMELINE_ADMIN_USER:}
+    email: ${FRAMELINE_ADMIN_EMAIL:}
+    password: ${FRAMELINE_ADMIN_PASSWORD:}
+  tmdb:
+    # TMDB "API Read Access Token" (or a v3 API key). Without it the catalogue is not synced.
+    token: ${TMDB_TOKEN:}
+    cron: "0 20 */6 * * *"

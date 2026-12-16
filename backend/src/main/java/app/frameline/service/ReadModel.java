@@ -21,6 +21,7 @@ public class ReadModel {
     // ----- films -----
     public static final String FILM_COLS = """
             f.id, f.title, f.release_year, f.genres, f.language, f.director, f.description,
+            f.poster_path, f.backdrop_path, f.release_date, f.runtime, f.tagline, f.tmdb_rating, f.trailer_key, f.popularity,
             coalesce(r.a, 0) as avg_rating, coalesce(r.c, 0) as rating_count,
             coalesce(s.watched, false) as w, coalesce(s.liked, false) as l, coalesce(s.watchlist, false) as wl""";
 
@@ -39,7 +40,12 @@ public class ReadModel {
             (Integer) rs.getObject("release_year"), splitGenres(rs.getString("genres")), rs.getString("language"),
             rs.getString("director"), rs.getString("description"),
             Math.round(rs.getDouble("avg_rating") * 100.0) / 100.0, rs.getInt("rating_count"),
-            rs.getBoolean("w"), rs.getBoolean("l"), rs.getBoolean("wl"));
+            rs.getBoolean("w"), rs.getBoolean("l"), rs.getBoolean("wl"),
+            rs.getString("poster_path"), rs.getString("backdrop_path"),
+            rs.getDate("release_date") == null ? null : rs.getDate("release_date").toLocalDate(),
+            (Integer) rs.getObject("runtime"), rs.getString("tagline"),
+            rs.getBigDecimal("tmdb_rating") == null ? null : rs.getBigDecimal("tmdb_rating").doubleValue(),
+            rs.getString("trailer_key"));
 
     public FilmView film(long id, long viewer) {
         List<FilmView> l = jdbc.query("select " + FILM_COLS + " " + FILM_FROM + " where f.id = ?", FILM, viewer, id);

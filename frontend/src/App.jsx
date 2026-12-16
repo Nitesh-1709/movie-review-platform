@@ -36,8 +36,10 @@ function Header({ onLog }) {
     setUser(null);
     nav('/');
   }
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => { const f = () => setScrolled(window.scrollY > 24); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   return (
-    <header className="topbar">
+    <header className={'topbar' + (scrolled ? ' solid' : '')}>
       <Link to="/" aria-label="Frameline home"><Logo /></Link>
       <nav className="main-nav" aria-label="Main">
         <NavLink to="/films">Films</NavLink>
@@ -147,7 +149,10 @@ export default function App() {
           <Route path="*" element={<div className="empty"><h2>Lost in the dark</h2><p>That page doesn't exist. <Link to="/">Back to the lobby</Link></p></div>} />
         </Routes>
       </main>
-      <footer className="footer"><Logo size={18} /> <span className="muted">A film diary for friends. Not affiliated with any other film site.</span></footer>
+      <footer className="footer">
+        <Logo size={20} />
+        <p className="muted small">Film data and images are provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Frameline is not affiliated with any other film site.</p>
+      </footer>
       <BottomNav onLog={() => setLogging(true)} />
       {logging && <LogModal onClose={() => setLogging(false)} onSaved={() => window.dispatchEvent(new Event('frameline:changed'))} />}
     </>

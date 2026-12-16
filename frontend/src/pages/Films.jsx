@@ -39,7 +39,7 @@ export default function Films() {
       {options.map((o) => <option key={o} value={o}>{fmt(o)}</option>)}
     </select>
   );
-  const active = ['q', 'genre', 'decade', 'language', 'director', 'minRating'].some((k) => params.get(k));
+  const active = ['q', 'genre', 'decade', 'language', 'minRating', 'window'].some((k) => params.get(k));
   const genre = params.get('genre') || '';
 
   return (
@@ -48,8 +48,13 @@ export default function Films() {
         <h1>Films</h1>
         {data && <span className="count">{data.total} film{data.total === 1 ? '' : 's'}</span>}
       </div>
+      <div className="window-tabs" role="tablist" aria-label="Release window">
+        {[['', 'All films'], ['now', 'In theatres'], ['soon', 'Coming soon']].map(([v, l]) => (
+          <button key={v} role="tab" aria-selected={(params.get('window') || '') === v} className={(params.get('window') || '') === v ? 'on' : ''} onClick={() => set('window', v)}>{l}</button>
+        ))}
+      </div>
       <div className="filterbar">
-        <input className="search" type="search" aria-label="Search films" value={text} onChange={(e) => onText(e.target.value)} placeholder="Search by title, director or genre" />
+        <input className="search" type="search" aria-label="Search films" value={text} onChange={(e) => onText(e.target.value)} placeholder="Search any film, even ones we have not listed yet" />
         {facets && (
           <div className="genre-row" role="group" aria-label="Genre">
             <button className={'chip' + (genre ? '' : ' on')} onClick={() => set('genre', '')}>All</button>
@@ -59,7 +64,6 @@ export default function Films() {
         <div className="sel-row">
           {facets && sel('decade', 'Decade', facets.decades, (d) => d + 's')}
           {facets && sel('language', 'Language', facets.languages)}
-          {facets && sel('director', 'Director', facets.directors)}
           {sel('minRating', 'Rating', ['4', '3', '2'], (r) => r + '★ & up')}
           <select aria-label="Sort" value={params.get('sort') || 'popular'} onChange={(e) => set('sort', e.target.value)}>
             {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}

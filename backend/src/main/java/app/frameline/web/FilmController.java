@@ -22,9 +22,10 @@ public class FilmController {
     public Page<FilmView> browse(@RequestParam(required = false) String q, @RequestParam(required = false) String genre,
                                  @RequestParam(required = false) Integer decade, @RequestParam(required = false) String language,
                                  @RequestParam(required = false) String director, @RequestParam(required = false) Double minRating,
-                                 @RequestParam(required = false) String sort, @RequestParam(defaultValue = "0") int page,
+                                 @RequestParam(required = false) String sort, @RequestParam(required = false) String window,
+                                 @RequestParam(defaultValue = "0") int page,
                                  @RequestParam(defaultValue = "24") int size) {
-        return films.browse(SessionUser.idOrAnon(), q, genre, decade, language, director, minRating, sort, page, size);
+        return films.browse(SessionUser.idOrAnon(), q, genre, decade, language, director, minRating, sort, window, page, size);
     }
 
     @GetMapping("/facets")

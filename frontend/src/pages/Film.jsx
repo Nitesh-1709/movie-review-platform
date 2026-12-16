@@ -4,9 +4,9 @@ import { get, post, put } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
 import LogModal from '../components/LogModal.jsx';
-import { Empty, ErrorNote, Histogram, Loading, Poster, Stars } from '../components/ui.jsx';
+import { Empty, Histogram, Loading, Poster, Stars, TrailerModal } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
-import { posterSpec } from '../util.js';
+import { backdropSrc, runtimeText } from '../util.js';
 
 export default function Film() {
   const { id } = useParams();
@@ -18,6 +18,7 @@ export default function Film() {
   const [friends, setFriends] = useState([]);
   const [sort, setSort] = useState('popular');
   const [logging, setLogging] = useState(false);
+  const [trailer, setTrailer] = useState(false);
   const [myLists, setMyLists] = useState([]);
   const [error, setError] = useState(null);
 
@@ -50,30 +51,34 @@ export default function Film() {
 
   return (
     <>
-      <section className="film-hero" style={{ '--fbg': posterSpec(f.title).palette[0], '--fink': posterSpec(f.title).palette[3], '--fhi': posterSpec(f.title).palette[1] }}>
-        <Poster film={f} size="lg" />
-        <div className="film-main">
-          <h1>{f.title} <span className="muted year">{f.year}</span></h1>
-          <p className="muted">
-            Directed by <Link to={`/films?director=${encodeURIComponent(f.director || '')}`}>{f.director}</Link> · {f.language}
-          </p>
-          <div className="chips">{f.genres.map((g) => <Link key={g} className="chip" to={`/films?genre=${encodeURIComponent(g)}`}>{g}</Link>)}</div>
-          <p className="desc">{f.description}</p>
+      <section className="film-hero">
+        {f.backdropPath && <img className="film-backdrop" src={backdropSrc(f.backdropPath)} alt="" fetchpriority="high" />}
+        <div className="film-shade" />
+        <div className="film-hero-in">
+          <Poster film={f} size="lg" />
+          <div className="film-main">
+            <p className="hero-meta">{[f.year, runtimeText(f.runtime), f.language].filter(Boolean).join('   ·   ')}</p>
+            <h1>{f.title}</h1>
+            {f.tagline && <p className="hero-tag">{f.tagline}</p>}
+            <div className="chips">{f.genres.map((g) => <Link key={g} className="chip" to={`/films?genre=${encodeURIComponent(g)}`}>{g}</Link>)}</div>
+            <p className="desc">{f.description || 'No synopsis yet.'}</p>
+            {f.director && <p className="credit"><span className="muted">Directed by</span> {f.director}</p>}
 
-          <div className="actions left wrap">
-            <button className="btn primary" onClick={() => (user ? setLogging(true) : nav('/login'))}>＋ Log or review</button>
-            <button className={'btn toggle' + (f.watched ? ' on' : '')} aria-pressed={f.watched} onClick={() => status({ watched: !f.watched })}>{f.watched ? '● Watched' : '○ Mark watched'}</button>
-            <button className={'btn toggle heart' + (f.liked ? ' on' : '')} aria-pressed={f.liked} onClick={() => status({ liked: !f.liked })}>{f.liked ? '♥ Liked' : '♡ Like'}</button>
-            <button className={'btn toggle' + (f.watchlist ? ' on' : '')} aria-pressed={f.watchlist} disabled={f.watched} onClick={() => status({ watchlist: !f.watchlist })}>{f.watchlist ? '✓ On watchlist' : '＋ Watchlist'}</button>
-            {user && myLists.length > 0 && (
-              <select className="btn ghost" value="" onChange={(e) => addToList(e.target.value)} aria-label="Add to list">
-                <option value="">Add to list…</option>
-                {myLists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
-              </select>
-            )}
+            <div className="actions left wrap">
+              <button className="btn primary" onClick={() => (user ? setLogging(true) : nav('/login'))}>Log or review</button>
+              {f.trailerKey && <button className="btn" onClick={() => setTrailer(true)}>Trailer</button>}
+              <button className={'btn toggle' + (f.watched ? ' on' : '')} aria-pressed={f.watched} onClick={() => status({ watched: !f.watched })}>{f.watched ? '● Watched' : '○ Mark watched'}</button>
+              <button className={'btn toggle heart' + (f.liked ? ' on' : '')} aria-pressed={f.liked} onClick={() => status({ liked: !f.liked })}>{f.liked ? '♥ Liked' : '♡ Like'}</button>
+              <button className={'btn toggle' + (f.watchlist ? ' on' : '')} aria-pressed={f.watchlist} disabled={f.watched} onClick={() => status({ watchlist: !f.watchlist })}>{f.watchlist ? '✓ On watchlist' : '＋ Watchlist'}</button>
+              {user && myLists.length > 0 && (
+                <select className="btn ghost" value="" onChange={(e) => addToList(e.target.value)} aria-label="Add to list">
+                  <option value="">Add to list…</option>
+                  {myLists.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+                </select>
+              )}
+            </div>
+            {d.myRating != null && <p>Your rating: <Stars value={d.myRating} size={20} /></p>}
           </div>
-          {d.myRating != null && <p>Your rating: <Stars value={d.myRating} size={20} /></p>}
-          <ErrorNote error={null} />
         </div>
       </section>
 
@@ -83,6 +88,7 @@ export default function Film() {
           <Histogram data={d.histogram} average={f.avgRating} count={f.ratingCount} />
         </div>
         <div className="stat-tiles">
+          {f.tmdbRating != null && <div className="tile"><b>{f.tmdbRating.toFixed(1)}</b><span>TMDB score</span></div>}
           <div className="tile"><b>{d.watchedCount}</b><span>watched</span></div>
           <div className="tile"><b>{d.likedCount}</b><span>likes</span></div>
           <div className="tile"><b>{d.watchlistCount}</b><span>watchlists</span></div>
@@ -108,6 +114,7 @@ export default function Film() {
           <div className="feed">{reviews.map((e) => <Entry key={e.id} entry={e} showFilm={false} />)}</div>
         )}
       </section>
+      {trailer && <TrailerModal film={f} onClose={() => setTrailer(false)} />}
       {logging && <LogModal film={f} onClose={() => setLogging(false)} onSaved={load} />}
     </>
   );

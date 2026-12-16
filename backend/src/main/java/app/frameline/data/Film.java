@@ -24,5 +24,17 @@ public class Film {
     private String director;
     @Column(columnDefinition = "TEXT")
     private String description;
+    private Long tmdbId;
+    private String originalTitle;
+    private String tagline;
+    private String posterPath;
+    private String backdropPath;
+    private LocalDate releaseDate;
+    private Integer runtime;
+    private BigDecimal tmdbRating;
+    private Integer tmdbVotes;
+    private Double popularity;
+    private String trailerKey;
+    private LocalDateTime syncedAt;
     private LocalDateTime createdAt = LocalDateTime.now();
 }

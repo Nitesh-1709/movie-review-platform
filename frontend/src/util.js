@@ -99,3 +99,14 @@ export function posterSpec(title = '') {
     ...wrapTitle(title),
   };
 }
+
+// ---- real artwork (TMDB image CDN; no key needed to display) ----
+const IMG = 'https://image.tmdb.org/t/p/';
+export const posterSrc = (path, w = 342) => (path ? `${IMG}w${w}${path}` : null);
+export const backdropSrc = (path, w = 1280) => (path ? `${IMG}w${w}${path}` : null);
+
+export function runtimeText(min) {
+  if (!min) return '';
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h}h ${m ? m + 'm' : ''}`.trim() : `${m}m`;
+}

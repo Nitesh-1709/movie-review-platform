@@ -1,4 +1,4 @@
--- The 48 films from the original terminal project (database.sql), reused as seed data.
+-- Test fixture only (loaded by the test profile): a small known catalogue so tests do not depend on TMDB.
 INSERT INTO films (title, genres, language, release_year, director, description) VALUES
 ('Vikram', 'Action', 'Tamil', 2022, 'Lokesh Kanagaraj',
  'A special agent investigates a series of masked killings that lead to a powerful drug syndicate.'),

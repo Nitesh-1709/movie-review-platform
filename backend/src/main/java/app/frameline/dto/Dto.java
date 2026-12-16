@@ -18,7 +18,9 @@ public final class Dto {
 
     public record FilmView(long id, String title, Integer year, List<String> genres, String language, String director,
                            String description, double avgRating, int ratingCount,
-                           boolean watched, boolean liked, boolean watchlist) {}
+                           boolean watched, boolean liked, boolean watchlist,
+                           String posterPath, String backdropPath, java.time.LocalDate releaseDate, Integer runtime,
+                           String tagline, Double tmdbRating, String trailerKey) {}
 
     public record FilmDetail(FilmView film, List<Integer> histogram, int watchedCount, int likedCount,
                              int watchlistCount, Double myRating) {}

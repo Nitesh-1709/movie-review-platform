@@ -8,6 +8,33 @@ import { formatDate } from '../util.js';
 
 const BLANK = { title: '', genres: '', language: '', releaseYear: '', director: '', description: '' };
 
+function SyncCard() {
+  const toast = useToast();
+  const [st, setSt] = useState(null);
+  const refresh = useCallback(() => get('/admin/sync').then(setSt).catch(() => {}), []);
+  useEffect(() => { refresh(); const t = setInterval(refresh, 4000); return () => clearInterval(t); }, [refresh]);
+  async function run() {
+    const r = await post('/admin/sync');
+    toast(r.message);
+    refresh();
+  }
+  if (!st) return null;
+  return (
+    <div className="card">
+      <h3>Film catalogue (TMDB)</h3>
+      {!st.enabled ? (
+        <p className="muted">Not connected. Put <code>TMDB_TOKEN=...</code> in your <code>.env</code> and restart the API. Films then import by themselves and refresh every 6 hours.</p>
+      ) : (
+        <>
+          <p>{st.tmdbFilms} films from TMDB. {st.running ? 'Syncing now…' : st.lastRun ? `Last sync ${formatDate(st.lastRun)}: ${st.lastAdded} new, ${st.lastRefreshed} refreshed.` : 'No sync has finished yet.'}</p>
+          {st.lastError && <div className="error-note">{st.lastError}</div>}
+          <button className="btn primary" disabled={st.running} onClick={run}>{st.running ? 'Syncing…' : 'Sync now'}</button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function FilmsAdmin() {
   const toast = useToast();
   const [q, setQ] = useState('');
@@ -147,7 +174,7 @@ export default function Admin() {
       <div className="tabs">
         {[['films', 'Films'], ['users', 'Users'], ['reviews', 'Reviews']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
-      {tab === 'films' && <FilmsAdmin />}
+      {tab === 'films' && <><SyncCard /><FilmsAdmin /></>}
       {tab === 'users' && <UsersAdmin />}
       {tab === 'reviews' && <ReviewsAdmin />}
     </>

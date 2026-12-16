@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { get, qs } from '../api.js';
-import { hueFor, posterSpec, ratingFromClick } from '../util.js';
+import { formatDate, hueFor, posterSpec, posterSrc, ratingFromClick } from '../util.js';
 
 export function Logo({ size = 28, text = true }) {
   return (
@@ -14,23 +14,6 @@ export function Logo({ size = 28, text = true }) {
       </svg>
       {text && <span className="logo-text">Frameline</span>}
     </span>
-  );
-}
-
-/** A strip of 35mm film: sprocket holes top and bottom, frame numbers, posters in the frames. */
-export function FilmStrip({ films }) {
-  const loop = [...films, ...films];
-  return (
-    <div className="strip" aria-hidden="true">
-      <div className="strip-track">
-        {loop.map((f, i) => (
-          <Link key={i} to={`/film/${f.id}`} className="frame" tabIndex={-1}>
-            <Poster film={f} />
-            <span className="frame-no">{String((i % films.length) + 1).padStart(2, '0')}A</span>
-          </Link>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -72,6 +55,15 @@ function Art({ t, c1, c2, bg, ink, seed }) {
 
 /** Generated poster: original artwork from the title, so every film has its own look without copying real posters. */
 export function Poster({ film, size = 'md' }) {
+  if (film.posterPath) {
+    const w = size === 'lg' ? 500 : size === 'sm' ? 154 : 342;
+    return (
+      <div className={'poster real ' + size} aria-hidden="true">
+        <img src={posterSrc(film.posterPath, w)} srcSet={size === 'md' ? `${posterSrc(film.posterPath, 185)} 185w, ${posterSrc(film.posterPath, 342)} 342w, ${posterSrc(film.posterPath, 500)} 500w` : undefined}
+          sizes="(max-width: 760px) 44vw, 200px" alt="" loading="lazy" decoding="async" />
+      </div>
+    );
+  }
   const { palette, template, seed, lines, size: fs } = posterSpec(film.title);
   const [bg, c1, c2, ink] = palette;
   const lead = fs * 0.92;
@@ -101,20 +93,64 @@ export function Poster({ film, size = 'md' }) {
   );
 }
 
-export function FilmCard({ film, extra }) {
+export function FilmCard({ film }) {
+  const soon = film.releaseDate && film.releaseDate > new Date().toISOString().slice(0, 10);
   return (
-    <Link to={`/film/${film.id}`} className="film-card" aria-label={`${film.title} (${film.year})`}>
+    <Link to={`/film/${film.id}`} className="film-card" aria-label={`${film.title} (${film.year ?? 'TBA'})`}>
       <Poster film={film} />
       <div className="film-hover">
-        <span>{film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : 'Not rated yet'}</span>
+        <span>{film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : film.tmdbRating ? `TMDB ${film.tmdbRating.toFixed(1)}` : soon ? 'Coming soon' : 'Not rated yet'}</span>
         <span className="flags">
           {film.watched && <span title="Watched">●</span>}
           {film.liked && <span title="Liked" className="heart">♥</span>}
           {film.watchlist && <span title="On your watchlist">＋</span>}
         </span>
       </div>
-      {extra}
+      <div className="film-card-info">
+        <strong>{film.title}</strong>
+        <span className="muted small">{soon ? `Opens ${formatDate(film.releaseDate)}` : film.year}</span>
+      </div>
     </Link>
+  );
+}
+
+/** Horizontal shelf of films with arrow buttons. */
+export function Rail({ title, to, films, children }) {
+  const ref = useRef(null);
+  if (!films || films.length === 0) return null;
+  const scroll = (dir) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.85, behavior: 'smooth' });
+  return (
+    <section className="rail">
+      <div className="rail-head">
+        <h2>{to ? <Link to={to}>{title}</Link> : title}</h2>
+        <div className="rail-arrows">
+          <button className="icon-btn" aria-label={`Scroll ${title} back`} onClick={() => scroll(-1)}>←</button>
+          <button className="icon-btn" aria-label={`Scroll ${title} forward`} onClick={() => scroll(1)}>→</button>
+        </div>
+      </div>
+      {children}
+      <div className="rail-track" ref={ref}>
+        {films.map((f) => <FilmCard key={f.id} film={f} />)}
+      </div>
+    </section>
+  );
+}
+
+/** YouTube trailer in a dialog (privacy-friendly embed). */
+export function TrailerModal({ film, onClose }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`${film.title} trailer`} onClick={onClose}>
+      <div className="trailer" onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn trailer-x" onClick={onClose} aria-label="Close trailer">✕</button>
+        <iframe src={`https://www.youtube-nocookie.com/embed/${film.trailerKey}?autoplay=1&rel=0`} title={`${film.title} trailer`}
+          allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+      </div>
+    </div>
   );
 }
 
