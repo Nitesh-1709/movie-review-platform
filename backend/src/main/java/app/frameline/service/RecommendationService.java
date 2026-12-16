@@ -111,7 +111,7 @@ public class RecommendationService {
             for (FilmView f : rm.jdbc.query("select " + ReadModel.FILM_COLS + " " + ReadModel.FILM_FROM
                     + " order by coalesce(r.a,0) desc, coalesce(r.c,0) desc, f.title limit " + (limit + seen.size()), ReadModel.FILM, userId)) {
                 if (!seen.contains(f.id()) && out.size() < limit) {
-                    out.add(new Recommendation(f, 0, List.of("Popular with the Frameline community")));
+                    out.add(new Recommendation(f, 0, List.of("Popular with the Marquee community")));
                 }
             }
         }

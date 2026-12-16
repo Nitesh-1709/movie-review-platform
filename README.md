@@ -1,10 +1,10 @@
-# Frameline
+# Marquee
 
 ![CI](../../actions/workflows/ci.yml/badge.svg)
 
 A film diary and review platform: log what you watch, rate in half stars, write reviews, follow friends, build lists and look back on your year in film.
 
-Frameline grew out of an earlier terminal-based *Movie Review and Rating Platform* (Java, JDBC, MySQL). It is now a real site: the film catalogue is **real and keeps itself current** (posters, backdrops, trailers, release dates and new releases come from [TMDB](https://www.themoviedb.org)), and every account belongs to a real person who registers. There is no demo data.
+Marquee grew out of an earlier terminal-based *Movie Review and Rating Platform* (Java, JDBC, MySQL). It is now a real site: the film catalogue is **real and keeps itself current** (posters, backdrops, trailers, release dates and new releases come from [TMDB](https://www.themoviedb.org)), and every account belongs to a real person who registers. There is no demo data.
 
 ![Home page](docs/screenshots/home.png)
 
@@ -39,7 +39,7 @@ Frameline grew out of an earlier terminal-based *Movie Review and Rating Platfor
 
 Prerequisites: **JDK 21 or newer**, **Maven 3.9+**, **Node 20+**, **MySQL 8** running locally, and a free **TMDB account**.
 
-1. Get a TMDB key: sign up at themoviedb.org, then *Settings -> API* and copy the **API Read Access Token**. (It is free for personal projects and must be shown with the attribution in the footer, which Frameline already does.)
+1. Get a TMDB key: sign up at themoviedb.org, then *Settings -> API* and copy the **API Read Access Token**. (It is free for personal projects and must be shown with the attribution in the footer, which Marquee already does.)
 2. Copy `.env.example` to `.env` and fill it in (`.env` is git-ignored):
    ```
    DB_USER=root
@@ -127,7 +127,7 @@ cd frontend && npm run dev
 ## Notes and troubleshooting
 
 - **Java version**: the project compiles for Java 21 (`--release 21`), so JDK 21 or any newer JDK works.
-- **"Unable to establish loopback connection" on Windows**: some security software blocks the loopback socket Java's NIO selector needs, which stops Tomcat's default connector from starting. Frameline detects this at start-up and automatically switches Tomcat to its NIO2 connector (see `ServerCompat.java`), so no action is needed.
+- **"Unable to establish loopback connection" on Windows**: some security software blocks the loopback socket Java's NIO selector needs, which stops Tomcat's default connector from starting. Marquee detects this at start-up and automatically switches Tomcat to its NIO2 connector (see `ServerCompat.java`), so no action is needed.
 - **Port in use**: change `PORT` for the API (and `API_URL` for the Vite proxy) if 8080 is taken.
 - **Reset everything**: drop the database (`DROP DATABASE frameline;`) and start the API again; the catalogue re-imports from TMDB.
 - **Artwork**: posters and backdrops are loaded from TMDB's image CDN. A film without a poster (for example one an admin added by hand) gets a generated poster instead.
