@@ -4,9 +4,9 @@ import { get, post, put } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
 import LogModal from '../components/LogModal.jsx';
-import { Empty, Histogram, Loading, Poster, Shards, Stars, TrailerModal } from '../components/ui.jsx';
+import { Empty, Histogram, Loading, Poster, Stars, TrailerModal } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
-import { runtimeText } from '../util.js';
+import { backdropSrc, runtimeText } from '../util.js';
 
 export default function Film() {
   const { id } = useParams();
@@ -52,12 +52,13 @@ export default function Film() {
   return (
     <>
       <section className="film-hero">
-        {f.backdropPath && <Shards path={f.backdropPath} variant="film" />}
+        {f.backdropPath && <img className="film-backdrop" src={backdropSrc(f.backdropPath)} alt="" fetchpriority="high" />}
+        <div className="film-shade" />
         <div className="film-hero-in">
           <Poster film={f} size="lg" />
           <div className="film-main">
             <p className="hero-meta">{[f.year, runtimeText(f.runtime), f.language].filter(Boolean).join('   ·   ')}</p>
-            <h1>{f.title}</h1>
+            <h1>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
             {f.tagline && <p className="hero-tag">{f.tagline}</p>}
             <div className="chips">{f.genres.map((g) => <Link key={g} className="chip" to={`/films?genre=${encodeURIComponent(g)}`}>{g}</Link>)}</div>
             <p className="desc">{f.description || 'No synopsis yet.'}</p>

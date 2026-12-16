@@ -99,7 +99,7 @@ const PLANES = ['var(--rose)', 'var(--accent)', 'var(--sky)', 'var(--bone)', 'va
 export function FilmCard({ film }) {
   const soon = film.releaseDate && film.releaseDate > new Date().toISOString().slice(0, 10);
   return (
-    <Link to={`/film/${film.id}`} className="film-card" style={{ '--tilt': TILTS[film.id % TILTS.length] + 'deg', '--plane': PLANES[film.id % PLANES.length] }} aria-label={`${film.title} (${film.year ?? 'TBA'})`}>
+    <Link to={`/film/${film.id}`} className="film-card" aria-label={`${film.title} (${film.year ?? 'TBA'})`}>
       <Poster film={film} />
       <div className="film-hover">
         <span>{film.avgRating > 0 ? `★ ${film.avgRating.toFixed(1)}` : film.tmdbRating ? `TMDB ${film.tmdbRating.toFixed(1)}` : soon ? 'Coming soon' : 'Not rated yet'}</span>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { get } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Entry from '../components/Entry.jsx';
-import { Empty, FilmCard, Loading, Poster, Rail, Shards, TrailerModal } from '../components/ui.jsx';
+import { Empty, FilmCard, Loading, Poster, Rail, TrailerModal } from '../components/ui.jsx';
 import { backdropSrc, runtimeText } from '../util.js';
 
 function ListCard({ l }) {
@@ -29,18 +29,22 @@ function Hero({ films, user }) {
   }, [paused, reduce, films.length]);
   const f = films[i];
   return (
-    <section className="hero" onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', String(((e.clientX - r.left) / r.width - 0.5).toFixed(3))); e.currentTarget.style.setProperty('--my', String(((e.clientY - r.top) / r.height - 0.5).toFixed(3))); }} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
-      <Shards path={f.backdropPath} key={'s' + f.id} />
+    <section className="hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} aria-roledescription="carousel" aria-label="Featured films">
+      {films.map((x, n) => (
+        <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
+      ))}
+      <div className="hero-shade" />
       <div className="hero-body" key={f.id}>
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
-        <h1>{f.title.split(' ').map((w, k) => <span key={k} className="w" style={{ '--i': k }}>{w} </span>)}</h1>
-        {f.tagline ? <p className="hero-tag">{f.tagline}</p> : <p className="hero-tag">{f.description}</p>}
+        <h1>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
+        <p className="hero-tag">{f.tagline || f.description}</p>
         <div className="actions left wrap">
           <Link to={`/film/${f.id}`} className="btn primary big">View film</Link>
           {f.trailerKey && <button className="btn big" onClick={() => setTrailer(true)}>Watch trailer</button>}
           {!user && <Link to="/register" className="btn big">Start your diary</Link>}
         </div>
       </div>
+      <div className="hero-count" aria-hidden="true"><span>{String(i + 1).padStart(2, '0')} / {String(films.length).padStart(2, '0')}</span><div className="bar"><i key={(paused ? 'p' : 'r') + i} /></div></div>
       <div className="hero-pick" role="tablist" aria-label="Choose a featured film">
         {films.map((x, n) => (
           <button key={x.id} role="tab" aria-selected={n === i} aria-label={x.title} className={n === i ? 'on' : ''} onClick={() => setI(n)}>
@@ -106,9 +110,7 @@ export default function Home({ onLog }) {
       <div className="ticker" aria-hidden="true">
         <div className="ticker-track">
           {[0, 1].map((n) => (
-            <span key={n}>
-              {['Log every film you watch', 'Rate in half stars', 'Save what to watch next', 'Review without spoilers', 'Share lists with friends'].map((t) => <b key={t}>{t}<i /></b>)}
-            </span>
+            <span key={n}>{shelves.popular.slice(0, 14).map((x) => <b key={x.id}>{x.title}<i /></b>)}</span>
           ))}
         </div>
       </div>
