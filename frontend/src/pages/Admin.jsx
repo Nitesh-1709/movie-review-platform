@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { del, get, post, put, qs } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import { Empty, ErrorNote, Loading } from '../components/ui.jsx';
+import { Empty, ErrorNote, Loading, Logo } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
 import { formatDate } from '../util.js';
 
@@ -166,17 +166,104 @@ function ReviewsAdmin() {
   );
 }
 
-export default function Admin() {
-  const [tab, setTab] = useState('films');
+function Overview() {
+  const [s, setS] = useState(null);
+  const [sync, setSync] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    get('/admin/stats').then(setS).catch(setError);
+    get('/admin/sync').then(setSync).catch(() => {});
+  }, []);
+  if (error) return <ErrorNote error={error} />;
+  if (!s) return <Loading />;
+  const max = Math.max(1, ...s.activity.map((d) => d.count));
   return (
     <>
-      <h1>Admin</h1>
-      <div className="tabs">
-        {[['films', 'Films'], ['users', 'Users'], ['reviews', 'Reviews']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+      <div className="stat-tiles wide big">
+        <Link className="tile" to="/admin/users"><b>{s.users}</b><span>members</span></Link>
+        <Link className="tile" to="/admin/users"><b>{s.newUsers7d}</b><span>new this week</span></Link>
+        <Link className="tile" to="/admin/films"><b>{s.films}</b><span>films</span></Link>
+        <Link className="tile" to="/admin/films"><b>{s.inTheatres}</b><span>in theatres</span></Link>
+        <div className="tile"><b>{s.comingSoon}</b><span>coming soon</span></div>
+        <div className="tile"><b>{s.entries}</b><span>diary entries</span></div>
+        <Link className="tile" to="/admin/reviews"><b>{s.reviews}</b><span>reviews</span></Link>
+        <div className="tile"><b>{s.lists}</b><span>lists</span></div>
       </div>
-      {tab === 'films' && <><SyncCard /><FilmsAdmin /></>}
-      {tab === 'users' && <UsersAdmin />}
-      {tab === 'reviews' && <ReviewsAdmin />}
+      {(s.locked > 0 || s.disabled > 0) && (
+        <p className="admin-alert">{s.locked > 0 && <>{s.locked} account{s.locked === 1 ? ' is' : 's are'} locked. </>}{s.disabled > 0 && <>{s.disabled} disabled. </>}<Link to="/admin/users">Review members</Link></p>
+      )}
+      <div className="dash-grid">
+        <div className="card">
+          <div className="section-head"><h2>Diary activity</h2><span className="muted small">last 14 days · {s.entries7d} this week</span></div>
+          <div className="bars" role="img" aria-label="Diary entries per day, last 14 days">
+            {s.activity.map((d) => (
+              <div key={d.day} className="bar-col" title={`${d.day}: ${d.count}`}>
+                <i style={{ height: `${Math.max(3, (d.count / max) * 100)}%` }} />
+                <span>{new Date(d.day + 'T00:00:00').getDate()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="card">
+          <div className="section-head"><h2>Most logged films</h2></div>
+          {s.topFilms.length === 0 ? <p className="muted">No diary entries yet.</p> : (
+            <ol className="dash-list">{s.topFilms.map((f) => <li key={f.id}><Link to={`/film/${f.id}`}><b>{f.title}</b> <span className="muted">{f.year}</span></Link><span className="muted small">{f.logs} log{f.logs === 1 ? '' : 's'}</span></li>)}</ol>
+          )}
+        </div>
+      </div>
+      <div className="dash-grid">
+        <div className="card">
+          <div className="section-head"><h2>Newest members</h2><Link to="/admin/users">All members</Link></div>
+          {s.latestUsers.length === 0 ? <p className="muted">Nobody has registered yet.</p> : (
+            <ul className="dash-list">{s.latestUsers.map((u) => <li key={u.id}><Link to={`/u/${u.username}`}><b>{u.displayName}</b> <span className="muted">@{u.username}</span></Link><span className="muted small">{formatDate(u.createdAt)}</span></li>)}</ul>
+          )}
+        </div>
+        <div className="card">
+          <div className="section-head"><h2>Film catalogue</h2><Link to="/admin/catalogue">Manage</Link></div>
+          {!sync ? <p className="muted">Loading…</p> : !sync.enabled ? <p className="muted">TMDB is not connected.</p> : (
+            <p>{sync.tmdbFilms} films from TMDB. {sync.running ? 'Syncing now…' : sync.lastRun ? `Last sync ${formatDate(sync.lastRun)}: ${sync.lastAdded} new, ${sync.lastRefreshed} refreshed.` : 'No sync has finished yet.'}</p>
+          )}
+        </div>
+      </div>
     </>
+  );
+}
+
+const NAV = [['/admin', 'Overview', true], ['/admin/films', 'Films'], ['/admin/users', 'Members'], ['/admin/reviews', 'Reviews'], ['/admin/catalogue', 'Catalogue']];
+
+/** The administrator's own console: separate from the public site, with its own navigation. */
+export default function Admin() {
+  const { user, setUser } = useAuth();
+  const nav = useNavigate();
+  async function logout() {
+    await post('/auth/logout');
+    setUser(null);
+    nav('/admin/login');
+  }
+  return (
+    <div className="admin-shell">
+      <aside className="admin-side">
+        <Link to="/admin" aria-label="Admin overview"><Logo size={26} /></Link>
+        <span className="admin-badge">Admin console</span>
+        <nav aria-label="Admin">
+          {NAV.map(([to, label, end]) => <NavLink key={to} to={to} end={!!end}>{label}</NavLink>)}
+        </nav>
+        <div className="admin-side-foot">
+          <Link to="/" className="muted">View public site</Link>
+          <span className="muted small">Signed in as {user.displayName}</span>
+          <button className="btn ghost small-btn" onClick={logout}>Sign out</button>
+        </div>
+      </aside>
+      <section className="admin-main">
+        <Routes>
+          <Route index element={<><h1>Overview</h1><Overview /></>} />
+          <Route path="films" element={<><h1>Films</h1><FilmsAdmin /></>} />
+          <Route path="users" element={<><h1>Members</h1><UsersAdmin /></>} />
+          <Route path="reviews" element={<><h1>Reviews</h1><ReviewsAdmin /></>} />
+          <Route path="catalogue" element={<><h1>Catalogue</h1><SyncCard /></>} />
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Routes>
+      </section>
+    </div>
   );
 }

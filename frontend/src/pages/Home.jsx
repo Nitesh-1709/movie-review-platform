@@ -17,7 +17,7 @@ function ListCard({ l }) {
 }
 
 /** Full-bleed feature: the most-watched films right now, one at a time. */
-function Hero({ films, user }) {
+function Hero({ films, user, airing }) {
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const [trailer, setTrailer] = useState(false);
@@ -60,6 +60,7 @@ function Hero({ films, user }) {
       ))}
       <div className="hero-shade" />
       <div className="hero-body" key={f.id}>
+        {airing && <p className="hero-badge"><i aria-hidden="true" />Now in theatres</p>}
         <p className="hero-meta">{[f.year, f.genres.slice(0, 2).join(' / '), runtimeText(f.runtime)].filter(Boolean).join('   ·   ')}</p>
         <h1 aria-label={f.title}>{f.title.split(' ').map((w, k) => <span key={k} className="w"><i style={{ '--i': k }}>{w}</i></span>)}</h1>
         <p className="hero-tag">{f.tagline || f.description}</p>
@@ -125,12 +126,15 @@ export default function Home({ onLog }) {
   }, [load]);
 
   if (user === undefined || !shelves) return <Loading />;
-  const featured = shelves.popular.filter((f) => f.backdropPath).slice(0, 6);
+  // The featured carousel shows only the top airing films: in theatres now, most popular first.
+  const airing = shelves.now.filter((f) => f.backdropPath).slice(0, 6);
+  const featured = airing.length >= 3 ? airing : shelves.popular.filter((f) => f.backdropPath).slice(0, 6);
+  const featuredAiring = airing.length >= 3;
   if (shelves.popular.length === 0) return <CatalogueEmpty user={user} />;
 
   return (
     <>
-      {featured.length > 0 && <Hero films={featured} user={user} />}
+      {featured.length > 0 && <Hero films={featured} user={user} airing={featuredAiring} />}
 
       <div className="ticker" role="region" aria-label="Trending films">
         <div className="ticker-track">

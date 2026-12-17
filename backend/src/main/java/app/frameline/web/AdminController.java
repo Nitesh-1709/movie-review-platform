@@ -35,6 +35,11 @@ public class AdminController {
         return tmdb.status();
     }
 
+    @GetMapping("/stats")
+    public Map<String, Object> stats() {
+        return admin.stats();
+    }
+
     @PostMapping("/films")
     public FilmView createFilm(@Valid @RequestBody FilmReq r) {
         return films.create(r);

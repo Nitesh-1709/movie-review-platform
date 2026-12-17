@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { post } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorNote, Logo } from '../components/ui.jsx';
@@ -22,22 +22,27 @@ function Card({ title, children }) {
   );
 }
 
-export function Login() {
-  const { setUser } = useAuth();
+/** Two sign-in doors. Members land on their dashboard; administrators land on the admin console. */
+export function Login({ admin = false }) {
+  const { user, setUser } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const [f, setF] = useState({ username: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Already signed in: go straight to the right place instead of showing the form.
+  if (user && !busy) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />;
+
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const me = await post('/auth/login', f);
+      const me = await post('/auth/login', { ...f, portal: admin ? 'ADMIN' : 'USER' });
       setUser(me);
-      nav(me.tasteDone ? loc.state?.from || '/' : '/welcome', { replace: true });
+      if (me.role === 'ADMIN') nav('/admin', { replace: true });
+      else nav(me.tasteDone ? loc.state?.from || '/dashboard' : '/welcome', { replace: true });
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -45,15 +50,21 @@ export function Login() {
   }
 
   return (
-    <Card title="Welcome back">
-      <form onSubmit={submit} className="form">
+    <Card title={admin ? 'Admin console' : 'Welcome back'}>
+      <div className="portal-tabs" role="tablist" aria-label="Sign in as">
+        <Link to="/login" role="tab" aria-selected={!admin} className={admin ? '' : 'on'} replace>Member</Link>
+        <Link to="/admin/login" role="tab" aria-selected={admin} className={admin ? 'on' : ''} replace>Admin</Link>
+      </div>
+      <p className="muted center portal-hint">{admin ? 'For Frameline administrators only. You will manage films, members and reviews.' : 'Sign in to your film diary, watchlist and dashboard.'}</p>
+      <form onSubmit={submit} className="form" key={admin ? 'a' : 'u'}>
         <label>Username<input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" required autoFocus /></label>
         <label>Password<input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" required /></label>
         <ErrorNote error={error} />
-        <button className="btn primary wide" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="btn primary wide" disabled={busy}>{busy ? 'Signing in…' : admin ? 'Sign in as admin' : 'Sign in'}</button>
       </form>
-      <p className="muted center"><Link to="/forgot">Forgot your password?</Link> · <Link to="/register">Create an account</Link></p>
-      <p className="muted small center">Demo: <code>meera</code> / <code>Demo@1234</code> · admin: <code>admin</code> / <code>Admin@1234</code></p>
+      {admin
+        ? <p className="muted center"><Link to="/">Back to Frameline</Link></p>
+        : <p className="muted center"><Link to="/forgot">Forgot your password?</Link> · <Link to="/register">Create an account</Link></p>}
     </Card>
   );
 }

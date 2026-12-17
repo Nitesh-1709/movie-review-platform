@@ -28,7 +28,8 @@ public class FilmService {
         page = Math.max(0, page);
         Page<FilmView> first = query(viewer, q, genre, decade, language, director, minRating, sort, window, page, size);
         // Searching for something we have not imported yet: ask TMDB, import the best matches, and look again.
-        if (page == 0 && q != null && q.trim().length() >= 2 && first.total() < 6 && tmdb.importFromSearch(q.trim()) > 0) {
+        if (page == 0 && genre == null && decade == null && language == null && director == null
+                && q != null && q.trim().length() >= 2 && first.total() < 6 && tmdb.importFromSearch(q.trim()) > 0) {
             return query(viewer, q, genre, decade, language, director, minRating, sort, window, page, size);
         }
         return first;
@@ -38,10 +39,15 @@ public class FilmService {
                                  Double minRating, String sort, String window, int page, int size) {
         StringBuilder where = new StringBuilder(" where 1=1");
         List<Object> args = new ArrayList<>();
-        if (q != null && !q.isBlank()) {
-            String like = "%" + q.trim().toLowerCase() + "%";
-            where.append(" and (lower(f.title) like ? or lower(f.director) like ? or lower(f.genres) like ? or lower(f.language) like ?)");
-            args.addAll(List.of(like, like, like, like));
+        List<Object> relArgs = new ArrayList<>();
+        List<String> terms = searchTerms(q);
+        // Every word must match somewhere (title, original title, tagline, director, genre or language), in any order,
+        // so "avengers doomsday" finds "Avengers: Doomsday" and "nolan sci-fi" finds Nolan's science fiction.
+        for (String t : terms) {
+            String like = "%" + t + "%";
+            where.append(" and (lower(f.title) like ? or lower(f.original_title) like ? or lower(f.tagline) like ?"
+                    + " or lower(f.director) like ? or lower(f.genres) like ? or lower(f.language) like ?)");
+            args.addAll(List.of(like, like, like, like, like, like));
         }
         if (genre != null && !genre.isBlank()) {
             where.append(" and concat(', ', f.genres, ',') like ?");
@@ -65,6 +71,7 @@ public class FilmService {
             args.add(minRating);
         }
         String today = java.time.LocalDate.now().toString();
+        boolean searching = !terms.isEmpty();
         if ("soon".equals(window)) {
             where.append(" and f.release_date > ?");
             args.add(java.sql.Date.valueOf(today));
@@ -73,30 +80,47 @@ public class FilmService {
             where.append(" and f.release_date <= ? and f.release_date >= ?");
             args.add(java.sql.Date.valueOf(today));
             args.add(java.sql.Date.valueOf(java.time.LocalDate.now().minusDays(60)));
-            sort = "popular";
+            sort = "trending";
         } else if (!"newest".equals(sort) && !"oldest".equals(sort) && !"title".equals(sort)) {
             // Unreleased films only show up under "Coming soon" unless someone is searching for one.
-            if (q == null || q.isBlank()) {
+            if (!searching) {
                 where.append(" and (f.release_date is null or f.release_date <= ?)");
                 args.add(java.sql.Date.valueOf(today));
             }
         }
-        String order = switch (sort == null ? "popular" : sort) {
+        // A search with no explicit sort ranks by how well the title matches: exact, then starts-with, then contains.
+        String relevance = "";
+        if (searching && (sort == null || sort.isBlank() || "popular".equals(sort))) {
+            String phrase = String.join(" ", terms);
+            relevance = "case when lower(f.title) = ? then 0 when lower(f.title) like ? then 1 when lower(f.title) like ? then 2 else 3 end, ";
+            relArgs.addAll(List.of(phrase, phrase + "%", "%" + phrase + "%"));
+        }
+        String order = relevance + switch (sort == null ? "popular" : sort) {
             case "rating" -> "coalesce(r.a, 0) desc, coalesce(r.c, 0) desc, coalesce(f.tmdb_rating, 0) desc, f.title";
             case "newest" -> "coalesce(f.release_date, '1800-01-01') desc, f.title";
             case "oldest" -> "coalesce(f.release_date, '2999-01-01') asc, f.title";
             case "title" -> "f.title asc";
             case "soonest" -> "f.release_date asc, f.popularity desc";
+            case "trending" -> "coalesce(f.popularity, 0) desc, f.title";
             default -> "coalesce(r.c, 0) desc, coalesce(f.popularity, 0) desc, f.title";
         };
         Long total = rm.jdbc.queryForObject("select count(*) " + ReadModel.FILM_FROM + where, Long.class,
                 prepend(viewer, args));
         List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.addAll(relArgs);
         pageArgs.add(size);
         pageArgs.add(page * size);
         List<FilmView> items = rm.jdbc.query("select " + ReadModel.FILM_COLS + " " + ReadModel.FILM_FROM + where
                 + " order by " + order + " limit ? offset ?", ReadModel.FILM, prepend(viewer, pageArgs));
         return new Page<>(items, total == null ? 0 : total, page, size);
+    }
+
+    /** Lower-cased words of a search, punctuation removed ("Avengers: Doomsday" -> avengers, doomsday). At most 6. */
+    static List<String> searchTerms(String q) {
+        if (q == null) return List.of();
+        String cleaned = q.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        if (cleaned.isEmpty()) return List.of();
+        return Arrays.stream(cleaned.split(" ")).limit(6).toList();
     }
 
     private static Object[] prepend(long viewer, List<Object> args) {

@@ -75,7 +75,8 @@ public final class Dto {
             @NotBlank @Size(max = 150) String securityQuestion,
             @NotBlank @Size(max = 100) String securityAnswer) {}
 
-    public record LoginReq(@NotBlank String username, @NotBlank String password) {}
+    /** portal is "USER" (member sign-in) or "ADMIN" (admin sign-in); null accepts either, for API clients. */
+    public record LoginReq(@NotBlank String username, @NotBlank String password, String portal) {}
 
     public record ForgotQuestionReq(@NotBlank String username) {}
 

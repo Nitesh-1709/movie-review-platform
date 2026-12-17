@@ -105,4 +105,18 @@ class AuthTest extends ApiTestBase {
                 .contentType("application/json").content("{\"username\":\"a\",\"password\":\"b\"}")).andExpect(status().isForbidden());
         newUser().get("/api/admin/users").andExpect(status().isForbidden());
     }
+
+    @Test
+    void signInDoorsKeepMembersAndAdminsApart() throws Exception {
+        Client member = newUser();
+        admin(); // makes sure testadmin exists
+        // A member cannot use the admin door, and an admin cannot use the member door.
+        anonymous().post("/api/auth/login", Map.of("username", member.username, "password", PW, "portal", "ADMIN")).andExpect(status().isForbidden());
+        anonymous().post("/api/auth/login", Map.of("username", "testadmin", "password", PW, "portal", "USER")).andExpect(status().isForbidden());
+        // Each uses their own door.
+        anonymous().post("/api/auth/login", Map.of("username", member.username, "password", PW, "portal", "USER")).andExpect(status().isOk());
+        anonymous().post("/api/auth/login", Map.of("username", "testadmin", "password", PW, "portal", "ADMIN")).andExpect(status().isOk());
+        // A wrong password never reveals which door is right.
+        anonymous().post("/api/auth/login", Map.of("username", member.username, "password", "nope-nope1", "portal", "ADMIN")).andExpect(status().isUnauthorized());
+    }
 }

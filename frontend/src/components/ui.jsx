@@ -256,32 +256,74 @@ export function ErrorNote({ error }) {
   return error ? <div className="error-note" role="alert">{error.message || String(error)}</div> : null;
 }
 
-/** Type-ahead film search; calls onPick(film). */
-export function FilmPicker({ onPick, placeholder = 'Search films…', autoFocus }) {
+/**
+ * Type-ahead film search; calls onPick(film). With onSubmit, Enter (or the last row) opens the full results page.
+ * Arrow keys move through the results, Escape or a click outside closes the list.
+ */
+export function FilmPicker({ onPick, onSubmit, placeholder = 'Search films…', autoFocus }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
+  const [state, setState] = useState('idle'); // idle | loading | done
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const seq = useRef(0);
+  const box = useRef(null);
   useEffect(() => {
-    if (!q.trim()) { setResults([]); return; }
+    if (q.trim().length < 1) { setResults([]); setState('idle'); return undefined; }
     const id = ++seq.current;
+    setState('loading');
     const t = setTimeout(async () => {
-      const r = await get('/films' + qs({ q, size: 8 })).catch(() => null);
-      if (r && id === seq.current) setResults(r.items);
-    }, 200);
+      const r = await get('/films' + qs({ q: q.trim(), size: 8 })).catch(() => null);
+      if (id !== seq.current) return;
+      setResults(r ? r.items : []);
+      setState('done');
+      setActive(-1);
+    }, 220);
     return () => clearTimeout(t);
   }, [q]);
+  useEffect(() => {
+    const off = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', off);
+    return () => document.removeEventListener('pointerdown', off);
+  }, []);
+
+  const reset = () => { setQ(''); setResults([]); setState('idle'); setOpen(false); setActive(-1); };
+  const rows = results.length + (onSubmit && q.trim() ? 1 : 0);
+  function pick(f) { onPick(f); reset(); }
+  function submit() { onSubmit(q.trim()); reset(); }
+  function onKey(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((a) => (a + 1) % Math.max(1, rows)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a <= 0 ? rows - 1 : a - 1)); }
+    else if (e.key === 'Escape') { setOpen(false); setActive(-1); }
+    else if (e.key === 'Enter') {
+      if (active >= 0 && active < results.length) { e.preventDefault(); pick(results[active]); }
+      else if (onSubmit && q.trim()) { e.preventDefault(); submit(); }
+      else if (!onSubmit && results.length === 1) { e.preventDefault(); pick(results[0]); }
+    }
+  }
+  const show = open && q.trim().length > 0;
   return (
-    <div className="picker">
-      <input autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label="Search films" />
-      {results.length > 0 && (
-        <ul className="picker-list">
-          {results.map((f) => (
-            <li key={f.id}>
-              <button type="button" onClick={() => { onPick(f); setQ(''); setResults([]); }}>
-                <b>{f.title}</b> <span className="muted">{f.year} · {f.director}</span>
+    <div className="picker" ref={box}>
+      <input autoFocus={autoFocus} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey}
+        placeholder={placeholder} aria-label="Search films" role="combobox" aria-expanded={show} aria-autocomplete="list" autoComplete="off" />
+      {show && (
+        <ul className="picker-list" role="listbox">
+          {state === 'loading' && results.length === 0 && <li className="picker-note">Searching…</li>}
+          {state === 'done' && results.length === 0 && <li className="picker-note">No films found for “{q.trim()}”.</li>}
+          {results.map((f, i) => (
+            <li key={f.id} role="option" aria-selected={i === active}>
+              <button type="button" className={i === active ? 'active' : ''} onMouseEnter={() => setActive(i)} onClick={() => pick(f)}>
+                <b>{f.title}</b> <span className="muted">{[f.year, f.director].filter(Boolean).join(' · ')}</span>
               </button>
             </li>
           ))}
+          {onSubmit && (
+            <li role="option" aria-selected={active === results.length}>
+              <button type="button" className={'all' + (active === results.length ? ' active' : '')} onMouseEnter={() => setActive(results.length)} onClick={submit}>
+                See all results for “{q.trim()}”
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </div>

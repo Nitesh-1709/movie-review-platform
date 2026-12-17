@@ -5,7 +5,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
-/** "Why you'd like this": scores unseen films from taste setup, loved films and followed users' ratings. */
+/**
+ * "Picked for you": scores unseen films from taste setup, loved films and followed users' ratings. Only films that are
+ * airing now (released in the last 75 days) are recommended, so every pick is something you can watch in theatres today.
+ */
 @Service
 public class RecommendationService {
     private final ReadModel rm;
@@ -21,6 +24,9 @@ public class RecommendationService {
         List<Row> all = jdbc.query("select id, genres, language, director from films",
                 (rs, i) -> new Row(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
         Map<Long, Row> byId = all.stream().collect(Collectors.toMap(Row::id, r -> r));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        Set<Long> airing = new HashSet<>(jdbc.queryForList("select id from films where release_date <= ? and release_date >= ?", Long.class,
+                java.sql.Date.valueOf(today), java.sql.Date.valueOf(today.minusDays(75))));
         Set<Long> seen = new HashSet<>(jdbc.queryForList(
                 "select film_id from film_status where user_id = ? and watched = true", Long.class, userId));
         seen.addAll(jdbc.queryForList("select film_id from diary_entries where user_id = ?", Long.class, userId));
@@ -63,7 +69,7 @@ public class RecommendationService {
         record Scored(long id, double score, List<String> reasons) {}
         List<Scored> scored = new ArrayList<>();
         for (Row r : all) {
-            if (seen.contains(r.id())) continue;
+            if (seen.contains(r.id()) || !airing.contains(r.id())) continue;
             double score = 0;
             List<String> reasons = new ArrayList<>();
             List<String> gs = ReadModel.splitGenres(r.genres());
@@ -106,12 +112,14 @@ public class RecommendationService {
             Scored s = top.get(i);
             out.add(new Recommendation(views.get(i), Math.round(s.score() * 10) / 10.0, s.reasons().stream().limit(3).toList()));
         }
-        if (out.isEmpty()) {
-            // No signal yet: fall back to the community's best films the user has not seen.
+        if (out.size() < limit) {
+            // Not enough personal signal: fill up with the most popular films airing right now.
+            Set<Long> have = out.stream().map(r -> r.film().id()).collect(Collectors.toSet());
             for (FilmView f : rm.jdbc.query("select " + ReadModel.FILM_COLS + " " + ReadModel.FILM_FROM
-                    + " order by coalesce(r.a,0) desc, coalesce(r.c,0) desc, f.title limit " + (limit + seen.size()), ReadModel.FILM, userId)) {
-                if (!seen.contains(f.id()) && out.size() < limit) {
-                    out.add(new Recommendation(f, 0, List.of("Popular with the Frameline community")));
+                    + " where f.release_date <= ? and f.release_date >= ? order by coalesce(f.popularity, 0) desc, f.title limit " + (limit + seen.size() + have.size()),
+                    ReadModel.FILM, userId, java.sql.Date.valueOf(today), java.sql.Date.valueOf(today.minusDays(75)))) {
+                if (!seen.contains(f.id()) && !have.contains(f.id()) && out.size() < limit) {
+                    out.add(new Recommendation(f, 0, List.of("Top airing now")));
                 }
             }
         }

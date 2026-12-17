@@ -167,7 +167,6 @@ public class TmdbSyncService {
         String key = query.toLowerCase(Locale.ROOT);
         Long last = searched.get(key);
         if (last != null && System.currentTimeMillis() - last < Duration.ofMinutes(30).toMillis()) return 0;
-        searched.put(key, System.currentTimeMillis());
         if (searched.size() > 500) searched.clear();
         int added = 0;
         try {
@@ -181,6 +180,8 @@ public class TmdbSyncService {
                 save(new Film(), details(id));
                 added++;
             }
+            // Only remember searches that reached TMDB, so a network hiccup does not block a retry for 30 minutes.
+            searched.put(key, System.currentTimeMillis());
         } catch (RuntimeException ex) {
             log.warn("TMDB search import failed: {}", ex.getMessage());
         }

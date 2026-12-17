@@ -95,6 +95,14 @@ public class AuthService {
         u.setFailedAttempts(0);
         u.setLockedUntil(null);
         users.save(u);
+        // Two sign-in doors: members and administrators each use their own. Checked only after the password is right.
+        boolean admin = "ADMIN".equals(u.getRole());
+        if ("ADMIN".equalsIgnoreCase(r.portal()) && !admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "This account is not an administrator. Use the Member sign-in.");
+        }
+        if ("USER".equalsIgnoreCase(r.portal()) && admin) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Administrators sign in from the Admin sign-in tab.");
+        }
         establishSession(u, req, res);
         return me(u);
     }

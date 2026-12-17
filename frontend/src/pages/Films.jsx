@@ -14,11 +14,14 @@ export default function Films() {
   const page = Number(params.get('page') || 0);
   const key = params.toString();
 
-  useEffect(() => { get('/facets').then(setFacets); }, []);
+  useEffect(() => { get('/facets').then(setFacets).catch(() => {}); }, []);
+  // A search typed in the header lands here via ?q=; keep the box in step without eating what is being typed.
+  const urlQ = params.get('q') || '';
+  useEffect(() => { setText((t) => (t.trim() === urlQ ? t : urlQ)); }, [urlQ]);
   useEffect(() => {
     let alive = true;
     const p = Object.fromEntries(params.entries());
-    get('/films' + qs({ ...p, size: 24 })).then((r) => alive && setData(r));
+    get('/films' + qs({ ...p, size: 24 })).then((r) => alive && setData(r)).catch(() => alive && setData({ items: [], total: 0, page: 0, size: 24 }));
     return () => { alive = false; };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -71,7 +74,8 @@ export default function Films() {
           {active && <button className="btn ghost small-btn" onClick={() => { setText(''); setParams({}); }}>Clear all</button>}
         </div>
       </div>
-      {!data ? <Loading /> : data.items.length === 0 ? <Empty>No films match those filters.</Empty> : (
+      {urlQ && data && data.items.length > 0 && <p className="muted search-note">Results for “{urlQ}”</p>}
+      {!data ? <Loading text={urlQ ? `Searching for “${urlQ}”…` : 'Loading…'} /> : data.items.length === 0 ? <Empty>{urlQ ? `No films found for “${urlQ}”. Check the spelling or try fewer words.` : 'No films match those filters.'}</Empty> : (
         <>
           <div className="grid">{data.items.map((f) => <FilmCard key={f.id} film={f} />)}</div>
           <div className="pager">

@@ -11,6 +11,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class ListsStatsAdminTest extends ApiTestBase {
+    @org.springframework.beans.factory.annotation.Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     private void log(Client u, String title, double rating, String date) throws Exception {
         Map<String, Object> m = new HashMap<>();
         m.put("filmId", filmId(title));
@@ -72,8 +74,16 @@ class ListsStatsAdminTest extends ApiTestBase {
         var u = newUser();
         u.post("/api/auth/taste", Map.of("genres", List.of("Thriller"), "languages", List.of("Tamil"))).andExpect(status().isOk());
         log(u, "Inception", 5.0, LocalDate.now().minusDays(2).toString());
-        JsonNode recs = u.getJson("/api/recommendations?limit=12");
+        // Recommendations only cover films airing now, so put the other Nolan films in theatres for this test.
+        jdbc.update("update films set release_date = ? where director like '%Nolan%' and title <> 'Inception'", java.sql.Date.valueOf(LocalDate.now().minusDays(10)));
+        JsonNode recs;
+        try {
+            recs = u.getJson("/api/recommendations?limit=12");
+        } finally {
+            jdbc.update("update films set release_date = null where director like '%Nolan%' and title <> 'Inception'");
+        }
         assertThat(recs.size()).isGreaterThan(0);
+        for (JsonNode r : recs) assertThat(r.get("film").get("releaseDate").asText()).isNotEqualTo("null");
         List<String> titles = recs.findValuesAsText("title");
         assertThat(titles).doesNotContain("Inception");
         // other Nolan film should be recommended because the user loved Inception
@@ -116,5 +126,17 @@ class ListsStatsAdminTest extends ApiTestBase {
         admin.put("/api/admin/users/" + adminId, Map.of("enabled", false)).andExpect(status().isBadRequest());
         admin.delete("/api/admin/films/" + id).andExpect(status().isOk());
         anonymous().get("/api/films/" + id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminOverviewStatsAreAdminOnly() throws Exception {
+        newUser();
+        var a = admin();
+        var st = a.getJson("/api/admin/stats");
+        org.assertj.core.api.Assertions.assertThat(st.get("users").asInt()).isGreaterThanOrEqualTo(1);
+        org.assertj.core.api.Assertions.assertThat(st.get("films").asInt()).isGreaterThan(0);
+        org.assertj.core.api.Assertions.assertThat(st.get("activity").size()).isEqualTo(14);
+        newUser().get("/api/admin/stats").andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+        anonymous().get("/api/admin/stats").andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isUnauthorized());
     }
 }

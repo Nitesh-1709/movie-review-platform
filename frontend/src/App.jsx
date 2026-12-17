@@ -5,6 +5,7 @@ import { useAuth } from './auth.jsx';
 import LogModal from './components/LogModal.jsx';
 import { Avatar, FilmPicker, Loading, Logo, PosterDefs } from './components/ui.jsx';
 import Admin from './pages/Admin.jsx';
+import Dashboard from './pages/Dashboard.jsx';
 import { Forgot, Login, Register } from './pages/AuthPages.jsx';
 import EntryPage from './pages/EntryPage.jsx';
 import Film from './pages/Film.jsx';
@@ -19,12 +20,14 @@ import Settings from './pages/Settings.jsx';
 import Welcome from './pages/Welcome.jsx';
 import Year from './pages/Year.jsx';
 
-function Protected({ children, admin }) {
+function Protected({ children, admin, member }) {
   const { user } = useAuth();
   const loc = useLocation();
   if (user === undefined) return <Loading />;
-  if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
-  if (admin && user.role !== 'ADMIN') return <Navigate to="/" replace />;
+  if (!user) return <Navigate to={admin ? '/admin/login' : '/login'} state={{ from: loc.pathname }} replace />;
+  if (admin && user.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
+  // Administrators have their own console; the member dashboard is not for them.
+  if (member && user.role === 'ADMIN') return <Navigate to="/admin" replace />;
   return children;
 }
 
@@ -46,22 +49,23 @@ function Header({ onLog }) {
         <NavLink to="/lists">Lists</NavLink>
         <NavLink to="/reviews">Reviews</NavLink>
         <NavLink to="/members">Members</NavLink>
-        {user && <NavLink to="/" end>Feed</NavLink>}
-        {user?.role === 'ADMIN' && <NavLink to="/admin">Admin</NavLink>}
+        {user && user.role !== 'ADMIN' && <NavLink to="/dashboard">Dashboard</NavLink>}
+        {user?.role === 'ADMIN' && <NavLink to="/admin">Admin console</NavLink>}
       </nav>
       <div className="search-slot">
-        <FilmPicker placeholder="Search films…" onPick={(f) => nav(`/film/${f.id}`)} />
+        <FilmPicker placeholder="Search films…" onPick={(f) => nav(`/film/${f.id}`)} onSubmit={(q) => nav(`/films?q=${encodeURIComponent(q)}`)} />
       </div>
       <div className="top-actions">
         {user ? (
           <>
-            <button className="btn primary small-btn" onClick={onLog}>＋ Log</button>
+            {user.role !== 'ADMIN' && <button className="btn primary small-btn" onClick={onLog}>＋ Log</button>}
             <Link to="/notifications" className="bell" aria-label={`Notifications (${user.unreadNotifications} unread)`}>
               <Ico d={ICONS.bell} />{user.unreadNotifications > 0 && <span className="badge">{user.unreadNotifications}</span>}
             </Link>
             <div className="menu">
               <Link to={`/u/${user.username}`} aria-label="My profile"><Avatar name={user.displayName} size={32} /></Link>
               <div className="menu-pop">
+                {user.role === 'ADMIN' ? <Link to="/admin">Admin console</Link> : <Link to="/dashboard">Dashboard</Link>}
                 <Link to={`/u/${user.username}`}>Profile</Link>
                 <Link to={`/u/${user.username}?tab=diary`}>Diary</Link>
                 <Link to={`/u/${user.username}?tab=watchlist`}>Watchlist</Link>
@@ -102,7 +106,7 @@ function BottomNav({ onLog }) {
       <NavLink to="/films"><Ico d={ICONS.films} /><span>Films</span></NavLink>
       <button onClick={user ? onLog : () => navigate('/login')} aria-label={user ? 'Log a film' : 'Sign in to log a film'} className="fab">＋</button>
       <NavLink to="/lists"><Ico d={ICONS.lists} /><span>Lists</span></NavLink>
-      <NavLink to={user ? `/u/${user.username}` : '/login'}><Ico d={ICONS.me} /><span>{user ? 'Me' : 'Sign in'}</span></NavLink>
+      <NavLink to={!user ? '/login' : user.role === 'ADMIN' ? '/admin' : '/dashboard'}><Ico d={ICONS.me} /><span>{user ? (user.role === 'ADMIN' ? 'Admin' : 'Me') : 'Sign in'}</span></NavLink>
     </nav>
   );
 }
@@ -134,18 +138,21 @@ export default function App() {
   }, []);
 
   // First run: send new members through taste setup once.
-  if (user && !user.tasteDone && !['/welcome', '/settings'].includes(loc.pathname) && loc.pathname === '/') {
+  if (user && user.role !== 'ADMIN' && !user.tasteDone && loc.pathname === '/') {
     return <Navigate to="/welcome" replace />;
   }
+
+  // The admin console has its own layout: no public header, footer or tab bar.
+  const inAdmin = loc.pathname.startsWith('/admin') && loc.pathname !== '/admin/login';
 
   return (
     <>
       <PosterDefs />
       <a href="#main" className="skip">Skip to content</a>
       <div className="progress" aria-hidden="true" />
-      <Header onLog={() => setLogging(true)} />
-      <main id="main" className="page">
-        <div key={loc.pathname} className="route">
+      {!inAdmin && <Header onLog={() => setLogging(true)} />}
+      <main id="main" className={'page' + (inAdmin ? ' admin-page' : '')}>
+        <div key={inAdmin ? '/admin' : loc.pathname} className="route">
         <Routes>
           <Route path="/" element={<Home onLog={() => setLogging(true)} />} />
           <Route path="/films" element={<Films />} />
@@ -163,21 +170,23 @@ export default function App() {
           <Route path="/u/:username/year" element={<Year />} />
           <Route path="/u/:username/year/:year" element={<Year />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/admin/login" element={<Login admin />} />
+          <Route path="/dashboard" element={<Protected member><Dashboard onLog={() => setLogging(true)} /></Protected>} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot" element={<Forgot />} />
           <Route path="/welcome" element={<Protected><Welcome /></Protected>} />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/settings" element={<Protected><Settings /></Protected>} />
-          <Route path="/admin" element={<Protected admin><Admin /></Protected>} />
+          <Route path="/admin/*" element={<Protected admin><Admin /></Protected>} />
           <Route path="*" element={<div className="empty"><h2>Lost in the dark</h2><p>That page doesn't exist. <Link to="/">Back to the lobby</Link></p></div>} />
         </Routes>
         </div>
       </main>
-      <footer className="footer">
+      {!inAdmin && <footer className="footer">
         <Logo size={20} />
         <p className="muted small">Film data and images are provided by TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB. Frameline is not affiliated with any other film site.</p>
-      </footer>
-      <BottomNav onLog={() => setLogging(true)} />
+      </footer>}
+      {!inAdmin && <BottomNav onLog={() => setLogging(true)} />}
       {logging && <LogModal onClose={() => setLogging(false)} onSaved={() => window.dispatchEvent(new Event('frameline:changed'))} />}
     </>
   );

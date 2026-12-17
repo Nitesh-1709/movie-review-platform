@@ -31,6 +31,24 @@ class FilmsTest extends ApiTestBase {
     }
 
     @Test
+    void searchIgnoresPunctuationAndMatchesWordsInAnyOrder() throws Exception {
+        var c = anonymous();
+        assertThat(c.getJson("/api/films?q=INCEPTION!!").get("items").get(0).get("title").asText()).isEqualTo("Inception");
+        // title word + director word, different fields, any order
+        assertThat(c.getJson("/api/films?q=inception nolan").get("items").get(0).get("title").asText()).isEqualTo("Inception");
+        assertThat(c.getJson("/api/films?q=nolan inception").get("total").asInt()).isEqualTo(1);
+        assertThat(c.getJson("/api/films?q=zzzqqq").get("total").asInt()).isZero();
+        // punctuation-only input is treated as no search rather than matching nothing or everything oddly
+        assertThat(c.getJson("/api/films?q=--").get("total").asInt()).isGreaterThan(0);
+    }
+
+    @Test
+    void exactTitleRanksFirst() throws Exception {
+        JsonNode items = anonymous().getJson("/api/films?q=inception").get("items");
+        assertThat(items.get(0).get("title").asText()).isEqualTo("Inception");
+    }
+
+    @Test
     void genreFilterIsExactNotSubstring() throws Exception {
         // 'Action' must not match anything merely containing the text; exact tokens only
         JsonNode drama = anonymous().getJson("/api/films?genre=Dram&size=60");
