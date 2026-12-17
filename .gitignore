@@ -19,3 +19,4 @@ frontend/dist/
 *.iml
 .DS_Store
 Thumbs.db
+backend/src/main/resources/static/

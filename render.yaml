@@ -1,0 +1,22 @@
+# Render blueprint: one web service running the Docker image. Secrets are entered in the Render dashboard.
+services:
+  - type: web
+    name: frameline
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/facets
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: TMDB_TOKEN
+        sync: false
+      - key: FRAMELINE_ADMIN_USER
+        sync: false
+      - key: FRAMELINE_ADMIN_EMAIL
+        sync: false
+      - key: FRAMELINE_ADMIN_PASSWORD
+        sync: false
