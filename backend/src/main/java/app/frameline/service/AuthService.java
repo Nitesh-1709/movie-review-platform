@@ -31,10 +31,13 @@ public class AuthService {
     private final JdbcTemplate jdbc;
     private final int maxFailed;
     private final int lockMinutes;
+    private final String googleClientId;
 
     public AuthService(UserRepository users, UserTasteRepository taste, PasswordEncoder encoder, JdbcTemplate jdbc,
                        @Value("${frameline.max-failed-logins:5}") int maxFailed,
-                       @Value("${frameline.lock-minutes:15}") int lockMinutes) {
+                       @Value("${frameline.lock-minutes:15}") int lockMinutes,
+                       @Value("${frameline.google.client-id:}") String googleClientId) {
+        this.googleClientId = googleClientId == null ? "" : googleClientId.trim();
         this.users = users;
         this.taste = taste;
         this.encoder = encoder;
@@ -78,7 +81,9 @@ public class AuthService {
 
     @Transactional(noRollbackFor = ApiException.class)
     public Me login(LoginReq r, HttpServletRequest req, HttpServletResponse res) {
-        User u = users.findByUsernameIgnoreCase(r.username().trim()).orElse(null);
+        String who = r.username().trim();
+        // Members can sign in with their username or their email address.
+        User u = (who.contains("@") ? users.findByEmailIgnoreCase(who) : users.findByUsernameIgnoreCase(who)).orElse(null);
         if (u == null) {
             encoder.matches(r.password(), "$2a$10$7EqJtq98hPqEX7fNZaFWoOa5Yv8hZ6Q3Zq0Q8nq3b3x6xk3f0m1uK"); // timing equaliser
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
@@ -105,6 +110,49 @@ public class AuthService {
         }
         establishSession(u, req, res);
         return me(u);
+    }
+
+    /**
+     * Signs in (or signs up) with a Google ID token. The token is checked with Google, must be issued for this app's
+     * client id and carry a verified email. An existing account with that email is signed in; otherwise one is created.
+     */
+    @Transactional
+    public Me google(String credential, HttpServletRequest req, HttpServletResponse res) {
+        if (googleClientId.isBlank()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "Google sign-in is not set up yet");
+        java.util.Map<?, ?> info;
+        try {
+            info = org.springframework.web.client.RestClient.create().get()
+                    .uri("https://oauth2.googleapis.com/tokeninfo?id_token={t}", credential).retrieve().body(java.util.Map.class);
+        } catch (RuntimeException ex) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Google could not verify that sign-in. Try again.");
+        }
+        if (info == null || !googleClientId.equals(String.valueOf(info.get("aud"))) || !"true".equals(String.valueOf(info.get("email_verified")))
+                || info.get("email") == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Google could not verify that sign-in. Try again.");
+        }
+        String email = String.valueOf(info.get("email")).trim().toLowerCase();
+        User u = users.findByEmailIgnoreCase(email).orElse(null);
+        if (u == null) {
+            String base = email.substring(0, email.indexOf('@')).replaceAll("[^A-Za-z0-9_]", "_");
+            if (base.length() < 3) base = base + "_user";
+            if (base.length() > 16) base = base.substring(0, 16);
+            String name = base;
+            int n = 1;
+            while (users.existsByUsernameIgnoreCase(name)) name = base + (++n);
+            String display = info.get("name") == null ? base : String.valueOf(info.get("name"));
+            if (display.length() > 60) display = display.substring(0, 60);
+            // Google accounts have no password of their own: store an unguessable one.
+            u = create(name, email, display, java.util.UUID.randomUUID() + "-Aa1", "Signed up with Google",
+                    java.util.UUID.randomUUID().toString(), "USER");
+        }
+        if (!u.isEnabled()) throw new ApiException(HttpStatus.FORBIDDEN, "This account has been disabled");
+        if (u.isLocked()) throw lockedEx(u);
+        establishSession(u, req, res);
+        return me(u);
+    }
+
+    public String googleClientId() {
+        return googleClientId;
     }
 
     /** Counts a wrong credential and locks the account on the configured threshold. */

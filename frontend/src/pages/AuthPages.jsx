@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { post } from '../api.js';
+import { get, post } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { ErrorNote, Logo } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
@@ -22,8 +22,47 @@ function Card({ title, children }) {
   );
 }
 
-/** Two sign-in doors. Members land on their dashboard; administrators land on the admin console. */
-export function Login({ admin = false }) {
+/** Google's "Continue with Google" button. Only shown when the server has a Google client id configured. */
+function GoogleButton({ onDone, onError }) {
+  const [clientId, setClientId] = useState(null);
+  const holder = useRef(null);
+  useEffect(() => { get('/auth/config').then((c) => setClientId(c.googleClientId || '')).catch(() => setClientId('')); }, []);
+  useEffect(() => {
+    if (!clientId) return undefined;
+    let dead = false;
+    const init = () => {
+      if (dead || !window.google?.accounts?.id || !holder.current) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async (resp) => {
+          try { onDone(await post('/auth/google', { credential: resp.credential })); } catch (err) { onError(err); }
+        },
+      });
+      window.google.accounts.id.renderButton(holder.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: 320 });
+    };
+    if (window.google?.accounts?.id) init();
+    else {
+      let tag = document.getElementById('gsi-client');
+      if (!tag) {
+        tag = document.createElement('script');
+        tag.id = 'gsi-client'; tag.src = 'https://accounts.google.com/gsi/client'; tag.async = true; tag.defer = true;
+        document.head.appendChild(tag);
+      }
+      tag.addEventListener('load', init);
+    }
+    return () => { dead = true; };
+  }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!clientId) return null;
+  return (
+    <>
+      <div className="or-line"><span>or</span></div>
+      <div className="google-slot" ref={holder} />
+    </>
+  );
+}
+
+/** One sign-in for everyone. Administrators use the same form and are taken to their own console automatically. */
+export function Login() {
   const { user, setUser } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
@@ -31,18 +70,20 @@ export function Login({ admin = false }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Already signed in: go straight to the right place instead of showing the form.
   if (user && !busy) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/dashboard'} replace />;
+
+  function signedIn(me) {
+    setUser(me);
+    if (me.role === 'ADMIN') nav('/admin', { replace: true });
+    else nav(me.tasteDone ? loc.state?.from || '/dashboard' : '/welcome', { replace: true });
+  }
 
   async function submit(e) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const me = await post('/auth/login', { ...f, portal: admin ? 'ADMIN' : 'USER' });
-      setUser(me);
-      if (me.role === 'ADMIN') nav('/admin', { replace: true });
-      else nav(me.tasteDone ? loc.state?.from || '/dashboard' : '/welcome', { replace: true });
+      signedIn(await post('/auth/login', f));
     } catch (err) {
       setError(err);
       setBusy(false);
@@ -50,21 +91,15 @@ export function Login({ admin = false }) {
   }
 
   return (
-    <Card title={admin ? 'Admin console' : 'Welcome back'}>
-      <div className="portal-tabs" role="tablist" aria-label="Sign in as">
-        <Link to="/login" role="tab" aria-selected={!admin} className={admin ? '' : 'on'} replace>Member</Link>
-        <Link to="/admin/login" role="tab" aria-selected={admin} className={admin ? 'on' : ''} replace>Admin</Link>
-      </div>
-      <p className="muted center portal-hint">{admin ? 'For Frameline administrators only. You will manage films, members and reviews.' : 'Sign in to your film diary, watchlist and dashboard.'}</p>
-      <form onSubmit={submit} className="form" key={admin ? 'a' : 'u'}>
-        <label>Username<input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" required autoFocus /></label>
+    <Card title="Welcome back">
+      <form onSubmit={submit} className="form">
+        <label>Email or username<input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoComplete="username" required autoFocus /></label>
         <label>Password<input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="current-password" required /></label>
         <ErrorNote error={error} />
-        <button className="btn primary wide" disabled={busy}>{busy ? 'Signing in…' : admin ? 'Sign in as admin' : 'Sign in'}</button>
+        <button className="btn primary wide" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      {admin
-        ? <p className="muted center"><Link to="/">Back to Frameline</Link></p>
-        : <p className="muted center"><Link to="/forgot">Forgot your password?</Link> · <Link to="/register">Create an account</Link></p>}
+      <GoogleButton onDone={signedIn} onError={setError} />
+      <p className="muted center"><Link to="/forgot">Forgot your password?</Link> · <Link to="/register">Create an account</Link></p>
     </Card>
   );
 }
@@ -104,6 +139,7 @@ export function Register() {
         <ErrorNote error={error} />
         <button className="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
       </form>
+      <GoogleButton onDone={(me) => { setUser(me); nav(me.tasteDone ? "/dashboard" : "/welcome", { replace: true }); }} onError={setError} />
       <p className="muted center">Already a member? <Link to="/login">Sign in</Link></p>
     </Card>
   );

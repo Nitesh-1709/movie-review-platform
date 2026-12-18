@@ -22,10 +22,65 @@ public class FilmService {
         this.tmdb = tmdb;
     }
 
+    private record Cached(long at, Page<FilmView> page) {}
+
+    private static final long TTL_MS = 60_000;
+    private final Map<String, Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
+    private volatile long facetsAt;
+    private volatile Facets facetsCache;
+
+    /** Forget cached lists, e.g. after an admin edits the catalogue. */
+    public void clearCache() {
+        cache.clear();
+        facetsCache = null;
+    }
+
+    /**
+     * Film lists are the same for everyone apart from the viewer's own watched/liked/watchlist marks, so the list is
+     * computed once for an anonymous viewer, kept for a minute, and the viewer's marks are laid over it.
+     */
     public Page<FilmView> browse(long viewer, String q, String genre, Integer decade, String language, String director,
                                  Double minRating, String sort, String window, int page, int size) {
         size = Math.max(1, Math.min(size, 60));
         page = Math.max(0, page);
+        String key = String.join("|", String.valueOf(q), String.valueOf(genre), String.valueOf(decade), String.valueOf(language),
+                String.valueOf(director), String.valueOf(minRating), String.valueOf(sort), String.valueOf(window),
+                String.valueOf(page), String.valueOf(size));
+        Cached c = cache.get(key);
+        Page<FilmView> base;
+        if (c != null && System.currentTimeMillis() - c.at() < TTL_MS) {
+            base = c.page();
+        } else {
+            base = browseFresh(q, genre, decade, language, director, minRating, sort, window, page, size);
+            if (cache.size() > 400) cache.clear();
+            cache.put(key, new Cached(System.currentTimeMillis(), base));
+        }
+        return viewer > 0 ? withViewerMarks(base, viewer) : base;
+    }
+
+    private Page<FilmView> withViewerMarks(Page<FilmView> base, long viewer) {
+        if (base.items().isEmpty()) return base;
+        String in = String.join(",", Collections.nCopies(base.items().size(), "?"));
+        Object[] args = new Object[base.items().size() + 1];
+        args[0] = viewer;
+        for (int i = 0; i < base.items().size(); i++) args[i + 1] = base.items().get(i).id();
+        Map<Long, boolean[]> marks = new HashMap<>();
+        rm.jdbc.query("select film_id, watched, liked, watchlist from film_status where user_id = ? and film_id in (" + in + ")", rs -> {
+            marks.put(rs.getLong(1), new boolean[]{rs.getBoolean(2), rs.getBoolean(3), rs.getBoolean(4)});
+        }, args);
+        List<FilmView> out = new ArrayList<>(base.items().size());
+        for (FilmView f : base.items()) {
+            boolean[] m = marks.get(f.id());
+            out.add(m == null ? f : new FilmView(f.id(), f.title(), f.year(), f.genres(), f.language(), f.director(), f.description(),
+                    f.avgRating(), f.ratingCount(), m[0], m[1], m[2], f.posterPath(), f.backdropPath(), f.releaseDate(), f.runtime(),
+                    f.tagline(), f.tmdbRating(), f.trailerKey()));
+        }
+        return new Page<>(out, base.total(), base.page(), base.size());
+    }
+
+    private Page<FilmView> browseFresh(String q, String genre, Integer decade, String language, String director,
+                                       Double minRating, String sort, String window, int page, int size) {
+        long viewer = -1;
         Page<FilmView> first = query(viewer, q, genre, decade, language, director, minRating, sort, window, page, size);
         // Searching for something we have not imported yet: ask TMDB, import the best matches, and look again.
         if (page == 0 && genre == null && decade == null && language == null && director == null
@@ -131,6 +186,15 @@ public class FilmService {
     }
 
     public Facets facets() {
+        Facets cached = facetsCache;
+        if (cached != null && System.currentTimeMillis() - facetsAt < 600_000) return cached;
+        Facets f = loadFacets();
+        facetsCache = f;
+        facetsAt = System.currentTimeMillis();
+        return f;
+    }
+
+    private Facets loadFacets() {
         Set<String> genres = new TreeSet<>();
         rm.jdbc.queryForList("select genres from films", String.class).forEach(g -> genres.addAll(ReadModel.splitGenres(g)));
         List<String> languages = rm.jdbc.queryForList("select language from films where language is not null group by language order by count(*) desc limit 14", String.class);
@@ -191,7 +255,9 @@ public class FilmService {
         }
         Film f = new Film();
         apply(f, r);
-        return rm.film(films.save(f).getId(), -1);
+        long id = films.save(f).getId();
+        clearCache();
+        return rm.film(id, -1);
     }
 
     @Transactional
@@ -199,6 +265,7 @@ public class FilmService {
         Film f = films.findById(id).orElseThrow(() -> ApiException.notFound("Film"));
         apply(f, r);
         films.save(f);
+        clearCache();
         return rm.film(id, -1);
     }
 
@@ -206,6 +273,7 @@ public class FilmService {
     public void delete(long id) {
         if (!films.existsById(id)) throw ApiException.notFound("Film");
         films.deleteById(id);
+        clearCache();
     }
 
     private static void apply(Film f, FilmReq r) {

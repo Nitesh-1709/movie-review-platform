@@ -56,7 +56,10 @@ function Hero({ films, user, airing }) {
   return (
     <section className="hero" ref={heroRef} aria-roledescription="carousel" aria-label="Featured films">
       {films.map((x, n) => (
-        <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" fetchpriority={n === 0 ? 'high' : 'low'} />
+        // Only the visible slide and the next one are fetched; the rest load when their turn comes.
+        (n === i || n === (i + 1) % films.length || n === 0)
+          ? <img key={x.id} className={'hero-img' + (n === i ? ' on' : '')} src={backdropSrc(x.backdropPath)} alt="" decoding="async" fetchpriority={n === i ? 'high' : 'low'} />
+          : null
       ))}
       <div className="hero-shade" />
       <div className="hero-body" key={f.id}>
@@ -74,7 +77,7 @@ function Hero({ films, user, airing }) {
       <div className="hero-pick" role="tablist" aria-label="Choose a featured film">
         {films.map((x, n) => (
           <button key={x.id} role="tab" aria-selected={n === i} aria-label={x.title} className={n === i ? 'on' : ''} onClick={() => setI(n)}>
-            <img src={backdropSrc(x.backdropPath, 300)} alt="" loading="lazy" />
+            <img src={backdropSrc(x.backdropPath, 300)} alt="" loading="lazy" decoding="async" />
           </button>
         ))}
       </div>
@@ -103,15 +106,10 @@ export default function Home({ onLog }) {
   const [feed, setFeed] = useState(null);
 
   const load = useCallback(async () => {
-    const items = (p) => get(p).then((r) => r.items).catch(() => []);
-    const [popular, now, soon, facets] = await Promise.all([
-      items('/films?sort=popular&size=24'), items('/films?window=now&size=20'), items('/films?window=soon&size=20'),
-      get('/facets').catch(() => ({ languages: [] })),
-    ]);
-    const langs = facets.languages.filter((l) => l !== 'English').slice(0, 4);
-    const regional = await Promise.all(langs.map((l) => items(`/films?language=${encodeURIComponent(l)}&sort=popular&size=18`).then((f) => ({ l, f }))));
-    const top = await items('/films?sort=rating&size=18');
-    setShelves({ popular, now, soon, regional, top });
+    // One request for every shelf (the server caches it), instead of nine.
+    const h = await get('/home').catch(() => null);
+    if (!h) { setShelves({ popular: [], now: [], soon: [], regional: [], top: [] }); return; }
+    setShelves({ popular: h.popular, now: h.now, soon: h.soon, top: h.top, regional: h.regional.map((r) => ({ l: r.language, f: r.films })) });
     get('/lists').then((l) => setLists(l.slice(0, 6))).catch(() => {});
     if (user) {
       get('/recommendations?limit=10').then(setRecs).catch(() => setRecs([]));

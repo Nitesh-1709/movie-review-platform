@@ -101,4 +101,11 @@ class FilmsTest extends ApiTestBase {
         var user = newUser();
         user.post("/api/admin/films", Map.of("title", "Nope", "releaseYear", 2000)).andExpect(status().isForbidden());
     }
+
+    @Test
+    void homeShelvesLoadInOneAnonymousRequest() throws Exception {
+        JsonNode h = anonymous().getJson("/api/home");
+        for (String k : new String[]{"popular", "now", "soon", "top", "regional"}) assertThat(h.has(k)).isTrue();
+        assertThat(h.get("popular").size()).isGreaterThan(0);
+    }
 }

@@ -21,12 +21,12 @@ public class RecommendationService {
 
     public List<Recommendation> forUser(long userId, int limit) {
         var jdbc = rm.jdbc;
-        List<Row> all = jdbc.query("select id, genres, language, director from films",
-                (rs, i) -> new Row(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
-        Map<Long, Row> byId = all.stream().collect(Collectors.toMap(Row::id, r -> r));
         java.time.LocalDate today = java.time.LocalDate.now();
-        Set<Long> airing = new HashSet<>(jdbc.queryForList("select id from films where release_date <= ? and release_date >= ?", Long.class,
-                java.sql.Date.valueOf(today), java.sql.Date.valueOf(today.minusDays(75))));
+        java.sql.Date from = java.sql.Date.valueOf(today.minusDays(75)), to = java.sql.Date.valueOf(today);
+        // Only films airing now are ever recommended, so only those rows are loaded.
+        List<Row> all = jdbc.query("select id, genres, language, director from films where release_date <= ? and release_date >= ?",
+                (rs, i) -> new Row(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)), to, from);
+        Set<Long> airing = all.stream().map(Row::id).collect(Collectors.toSet());
         Set<Long> seen = new HashSet<>(jdbc.queryForList(
                 "select film_id from film_status where user_id = ? and watched = true", Long.class, userId));
         seen.addAll(jdbc.queryForList("select film_id from diary_entries where user_id = ?", Long.class, userId));
@@ -37,8 +37,16 @@ public class RecommendationService {
         // Films the user loved: rated >= 4 or liked.
         Set<Long> loved = new LinkedHashSet<>(jdbc.queryForList("select film_id from current_ratings where user_id = ? and rating >= 4", Long.class, userId));
         loved.addAll(jdbc.queryForList("select film_id from film_status where user_id = ? and liked = true", Long.class, userId));
+        // Genres, director, language and title of the films the user loved (these need not be airing).
+        Map<Long, Row> byId = new HashMap<>();
         Map<Long, String> titles = new HashMap<>();
-        jdbc.query("select id, title from films", rs -> { titles.put(rs.getLong(1), rs.getString(2)); });
+        if (!loved.isEmpty()) {
+            String in = loved.stream().map(x -> "?").collect(Collectors.joining(","));
+            jdbc.query("select id, genres, language, director, title from films where id in (" + in + ")", rs -> {
+                byId.put(rs.getLong(1), new Row(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)));
+                titles.put(rs.getLong(1), rs.getString(5));
+            }, loved.toArray());
+        }
 
         Map<String, Integer> lovedGenres = new HashMap<>();
         Map<String, Long> lovedDirectors = new HashMap<>();

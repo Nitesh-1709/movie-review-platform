@@ -4,7 +4,10 @@ import app.frameline.config.SessionUser;
 import app.frameline.dto.Dto.*;
 import app.frameline.service.FilmService;
 import app.frameline.service.RecommendationService;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,6 +29,23 @@ public class FilmController {
                                  @RequestParam(defaultValue = "0") int page,
                                  @RequestParam(defaultValue = "24") int size) {
         return films.browse(SessionUser.idOrAnon(), q, genre, decade, language, director, minRating, sort, window, page, size);
+    }
+
+    /** Everything the home page shelves need, in one round trip. */
+    @GetMapping("/home")
+    public Map<String, Object> home() {
+        long v = SessionUser.idOrAnon();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("popular", films.browse(v, null, null, null, null, null, null, "popular", null, 0, 24).items());
+        m.put("now", films.browse(v, null, null, null, null, null, null, null, "now", 0, 20).items());
+        m.put("soon", films.browse(v, null, null, null, null, null, null, null, "soon", 0, 20).items());
+        m.put("top", films.browse(v, null, null, null, null, null, null, "rating", null, 0, 18).items());
+        List<Map<String, Object>> regional = new ArrayList<>();
+        for (String lang : films.facets().languages().stream().filter(l -> !"English".equals(l)).limit(4).toList()) {
+            regional.add(Map.of("language", lang, "films", films.browse(v, null, null, null, lang, null, null, "popular", null, 0, 18).items()));
+        }
+        m.put("regional", regional);
+        return m;
     }
 
     @GetMapping("/facets")

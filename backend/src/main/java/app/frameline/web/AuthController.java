@@ -30,6 +30,17 @@ public class AuthController {
         return auth.login(r, req, res);
     }
 
+    /** Public sign-in settings the login page needs (the Google client id is public by design). */
+    @GetMapping("/config")
+    public Map<String, Object> config() {
+        return Map.of("googleClientId", auth.googleClientId());
+    }
+
+    @PostMapping("/google")
+    public Me google(@Valid @RequestBody GoogleReq r, HttpServletRequest req, HttpServletResponse res) {
+        return auth.google(r.credential(), req, res);
+    }
+
     @PostMapping("/logout")
     public Map<String, Object> logout(HttpServletRequest req) {
         auth.logout(req);

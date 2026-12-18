@@ -24,11 +24,16 @@ function Protected({ children, admin, member }) {
   const { user } = useAuth();
   const loc = useLocation();
   if (user === undefined) return <Loading />;
-  if (!user) return <Navigate to={admin ? '/admin/login' : '/login'} state={{ from: loc.pathname }} replace />;
-  if (admin && user.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
+  // The admin console does not advertise itself: everyone else just gets the ordinary "not found" page.
+  if (admin && user?.role !== 'ADMIN') return <NotFound />;
+  if (!user) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   // Administrators have their own console; the member dashboard is not for them.
   if (member && user.role === 'ADMIN') return <Navigate to="/admin" replace />;
   return children;
+}
+
+function NotFound() {
+  return <div className="empty"><h2>Lost in the dark</h2><p>That page doesn't exist. <Link to="/">Back to the lobby</Link></p></div>;
 }
 
 function Header({ onLog }) {
@@ -143,7 +148,7 @@ export default function App() {
   }
 
   // The admin console has its own layout: no public header, footer or tab bar.
-  const inAdmin = loc.pathname.startsWith('/admin') && loc.pathname !== '/admin/login';
+  const inAdmin = loc.pathname.startsWith('/admin') && user?.role === 'ADMIN';
 
   return (
     <>
@@ -170,7 +175,6 @@ export default function App() {
           <Route path="/u/:username/year" element={<Year />} />
           <Route path="/u/:username/year/:year" element={<Year />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/admin/login" element={<Login admin />} />
           <Route path="/dashboard" element={<Protected member><Dashboard onLog={() => setLogging(true)} /></Protected>} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot" element={<Forgot />} />
@@ -178,7 +182,7 @@ export default function App() {
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/settings" element={<Protected><Settings /></Protected>} />
           <Route path="/admin/*" element={<Protected admin><Admin /></Protected>} />
-          <Route path="*" element={<div className="empty"><h2>Lost in the dark</h2><p>That page doesn't exist. <Link to="/">Back to the lobby</Link></p></div>} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </div>
       </main>

@@ -238,7 +238,7 @@ export default function Admin() {
   async function logout() {
     await post('/auth/logout');
     setUser(null);
-    nav('/admin/login');
+    nav('/login');
   }
   return (
     <div className="admin-shell">

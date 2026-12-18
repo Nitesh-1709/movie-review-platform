@@ -78,6 +78,8 @@ public final class Dto {
     /** portal is "USER" (member sign-in) or "ADMIN" (admin sign-in); null accepts either, for API clients. */
     public record LoginReq(@NotBlank String username, @NotBlank String password, String portal) {}
 
+    public record GoogleReq(@NotBlank String credential) {}
+
     public record ForgotQuestionReq(@NotBlank String username) {}
 
     public record ForgotResetReq(@NotBlank String username, @NotBlank String answer,

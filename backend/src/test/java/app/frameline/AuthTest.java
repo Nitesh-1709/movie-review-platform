@@ -107,6 +107,15 @@ class AuthTest extends ApiTestBase {
     }
 
     @Test
+    void membersCanSignInWithEmailAndGoogleIsOffWithoutClientId() throws Exception {
+        var u = newUser();
+        Client byEmail = login(u.username + "@EXAMPLE.com", PW);
+        assertThat(byEmail.session).isNotNull();
+        assertThat(anonymous().getJson("/api/auth/config").get("googleClientId").asText()).isEmpty();
+        anonymous().post("/api/auth/google", Map.of("credential", "x")).andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
     void signInDoorsKeepMembersAndAdminsApart() throws Exception {
         Client member = newUser();
         admin(); // makes sure testadmin exists
