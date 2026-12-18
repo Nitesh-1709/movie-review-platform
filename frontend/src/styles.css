@@ -521,3 +521,5 @@ a.tile:hover { border-color: var(--accent); color: inherit; }
 .or-line { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--muted); font: 600 .72rem var(--sans); letter-spacing: .16em; text-transform: uppercase; }
 .or-line::before, .or-line::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .google-slot { display: flex; justify-content: center; min-height: 44px; margin-bottom: 14px; }
+
+.linklike { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }

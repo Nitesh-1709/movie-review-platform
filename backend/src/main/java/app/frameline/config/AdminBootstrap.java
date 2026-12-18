@@ -34,8 +34,7 @@ public class AdminBootstrap implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (username.isBlank() || email.isBlank() || password.length() < 8) return;
         if (users.existsByUsernameIgnoreCase(username) || users.existsByEmailIgnoreCase(email)) return;
-        // The security answer is random: the admin resets the password from the admin tools if it is ever forgotten.
-        auth.create(username.trim(), email, username.trim(), password, "Set at first start-up", UUID.randomUUID().toString(), "ADMIN");
+        auth.create(username.trim(), email, username.trim(), password, null, null, "ADMIN");
         log.info("Created administrator '{}'", username);
     }
 }

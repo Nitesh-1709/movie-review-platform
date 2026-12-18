@@ -30,7 +30,6 @@ class AuthTest extends ApiTestBase {
         User u = users.findByUsernameIgnoreCase(c.username).orElseThrow();
         assertThat(u.getPasswordHash()).startsWith("$2").isNotEqualTo(PW);
         assertThat(encoder.matches(PW, u.getPasswordHash())).isTrue();
-        assertThat(u.getSecurityAnswerHash()).startsWith("$2");
     }
 
     @Test
@@ -76,16 +75,32 @@ class AuthTest extends ApiTestBase {
         login(c.username, PW).get("/api/auth/me").andExpect(status().isOk());
     }
 
+    @Autowired RecordingMailer mailer;
+
     @Test
-    void forgotPasswordUsesSecurityQuestion() throws Exception {
-        Client c = newUser();
-        var q = anonymous().body(anonymous().post("/api/auth/forgot/question", Map.of("username", c.username)));
-        assertThat(q.get("question").asText()).isEqualTo("Favourite colour?");
-        anonymous().post("/api/auth/forgot/reset", Map.of("username", c.username, "answer", "red", "newPassword", "Newpass123"))
-                .andExpect(status().isUnauthorized());
-        anonymous().post("/api/auth/forgot/reset", Map.of("username", c.username, "answer", "  BLUE ", "newPassword", "Newpass123"))
-                .andExpect(status().isOk());
-        login(c.username, "Newpass123").get("/api/auth/me").andExpect(status().isOk());
+    void forgotPasswordEmailsACodeThenOpensANewPasswordStep() throws Exception {
+        var c = newUser();
+        String email = c.username + "@example.com";
+        // Unknown email: same answer, nothing sent.
+        anonymous().post("/api/auth/forgot/request", Map.of("email", "nobody@example.com")).andExpect(status().isOk());
+        assertThat(mailer.lastCodeFor("nobody@example.com")).isNull();
+
+        anonymous().post("/api/auth/forgot/request", Map.of("email", email)).andExpect(status().isOk());
+        String code = mailer.lastCodeFor(email);
+        assertThat(code).hasSize(6);
+
+        // Wrong code is refused, the right one gives a token.
+        String wrong = code.equals("000000") ? "111111" : "000000";
+        anonymous().post("/api/auth/forgot/verify", Map.of("email", email, "code", wrong)).andExpect(status().isBadRequest());
+        String token = anonymous().body(anonymous().post("/api/auth/forgot/verify", Map.of("email", email, "code", code))).get("token").asText();
+
+        // A bad token or a weak password changes nothing; a good one does, once.
+        anonymous().post("/api/auth/forgot/reset", Map.of("token", "nope", "newPassword", "Newpass123")).andExpect(status().isBadRequest());
+        anonymous().post("/api/auth/forgot/reset", Map.of("token", token, "newPassword", "password")).andExpect(status().isBadRequest());
+        anonymous().post("/api/auth/forgot/reset", Map.of("token", token, "newPassword", "Newpass123")).andExpect(status().isOk());
+        anonymous().post("/api/auth/forgot/reset", Map.of("token", token, "newPassword", "Another123")).andExpect(status().isBadRequest());
+        anonymous().post("/api/auth/login", Map.of("username", c.username, "password", "Newpass123")).andExpect(status().isOk());
+        anonymous().post("/api/auth/login", Map.of("username", c.username, "password", PW)).andExpect(status().isUnauthorized());
     }
 
     @Test

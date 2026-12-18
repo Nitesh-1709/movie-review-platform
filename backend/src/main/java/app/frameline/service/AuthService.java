@@ -32,11 +32,14 @@ public class AuthService {
     private final int maxFailed;
     private final int lockMinutes;
     private final String googleClientId;
+    private final Mailer mailer;
 
     public AuthService(UserRepository users, UserTasteRepository taste, PasswordEncoder encoder, JdbcTemplate jdbc,
                        @Value("${frameline.max-failed-logins:5}") int maxFailed,
                        @Value("${frameline.lock-minutes:15}") int lockMinutes,
-                       @Value("${frameline.google.client-id:}") String googleClientId) {
+                       @Value("${frameline.google.client-id:}") String googleClientId,
+                       Mailer mailer) {
+        this.mailer = mailer;
         this.googleClientId = googleClientId == null ? "" : googleClientId.trim();
         this.users = users;
         this.taste = taste;
@@ -61,7 +64,7 @@ public class AuthService {
         checkPasswordStrength(r.password());
         if (users.existsByUsernameIgnoreCase(r.username())) throw new ApiException(HttpStatus.CONFLICT, "Username is taken");
         if (users.existsByEmailIgnoreCase(r.email())) throw new ApiException(HttpStatus.CONFLICT, "Email is already registered");
-        User u = create(r.username(), r.email(), r.displayName(), r.password(), r.securityQuestion(), r.securityAnswer(), "USER");
+        User u = create(r.username(), r.email(), r.displayName(), r.password(), null, null, "USER");
         establishSession(u, req, res);
         return me(u);
     }
@@ -73,8 +76,8 @@ public class AuthService {
         u.setEmail(email.trim().toLowerCase());
         u.setDisplayName(display.trim());
         u.setPasswordHash(encoder.encode(password));
-        u.setSecurityQuestion(question.trim());
-        u.setSecurityAnswerHash(encoder.encode(normalizeAnswer(answer)));
+        u.setSecurityQuestion(question);
+        u.setSecurityAnswerHash(answer == null ? null : encoder.encode(normalizeAnswer(answer)));
         u.setRole(role);
         return users.save(u);
     }
@@ -142,8 +145,7 @@ public class AuthService {
             String display = info.get("name") == null ? base : String.valueOf(info.get("name"));
             if (display.length() > 60) display = display.substring(0, 60);
             // Google accounts have no password of their own: store an unguessable one.
-            u = create(name, email, display, java.util.UUID.randomUUID() + "-Aa1", "Signed up with Google",
-                    java.util.UUID.randomUUID().toString(), "USER");
+            u = create(name, email, display, java.util.UUID.randomUUID() + "-Aa1", null, null, "USER");
         }
         if (!u.isEnabled()) throw new ApiException(HttpStatus.FORBIDDEN, "This account has been disabled");
         if (u.isLocked()) throw lockedEx(u);
@@ -194,26 +196,77 @@ public class AuthService {
         return me(users.findById(userId).orElseThrow(() -> ApiException.notFound("User")));
     }
 
-    public String question(String username) {
-        // Unknown names get a generic question so usernames cannot be probed.
-        return users.findByUsernameIgnoreCase(username.trim()).map(User::getSecurityQuestion)
-                .orElse("What was the name of your first school?");
+    // ---------- forgot password: emailed one-time code ----------
+    private static final java.security.SecureRandom RNG = new java.security.SecureRandom();
+
+    private static String sha256(String v) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(v.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
+    /** Emails a 6-digit code. Always answers the same way, so the form cannot be used to find out who has an account. */
+    @Transactional
+    public void requestReset(String email) {
+        User u = users.findByEmailIgnoreCase(email.trim()).orElse(null);
+        if (u == null || !u.isEnabled()) return;
+        java.sql.Timestamp now = java.sql.Timestamp.valueOf(java.time.LocalDateTime.now());
+        // One request a minute per account.
+        Integer recent = jdbc.queryForObject("select count(*) from password_resets where user_id = ? and requested_at > ?", Integer.class,
+                u.getId(), java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusSeconds(60)));
+        if (recent != null && recent > 0) return;
+        String code = String.format("%06d", RNG.nextInt(1_000_000));
+        jdbc.update("delete from password_resets where user_id = ?", u.getId());
+        jdbc.update("insert into password_resets (user_id, code_hash, code_expires_at, attempts, requested_at) values (?, ?, ?, 0, ?)",
+                u.getId(), encoder.encode(code), java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().plusMinutes(10)), now);
+        mailer.send(u.getEmail(), "Your Frameline verification code",
+                "Hi " + u.getDisplayName() + ",\n\nYour Frameline verification code is " + code + ".\n"
+                + "It works for 10 minutes. If you did not ask to reset your password, you can ignore this email.\n\n- Frameline");
+    }
+
+    /** Checks the emailed code and hands back a short-lived token that lets the browser open the new-password page. */
     @Transactional(noRollbackFor = ApiException.class)
+    public String verifyCode(String email, String code) {
+        ApiException bad = new ApiException(HttpStatus.BAD_REQUEST, "That code is not right or has expired. Ask for a new one.");
+        User u = users.findByEmailIgnoreCase(email.trim()).orElse(null);
+        if (u == null) throw bad;
+        var rows = jdbc.queryForList("select code_hash, code_expires_at, attempts from password_resets where user_id = ?", u.getId());
+        if (rows.isEmpty() || rows.get(0).get("code_hash") == null) throw bad;
+        var row = rows.get(0);
+        java.sql.Timestamp exp = (java.sql.Timestamp) row.get("code_expires_at");
+        int attempts = ((Number) row.get("attempts")).intValue();
+        if (exp.before(new java.sql.Timestamp(System.currentTimeMillis())) || attempts >= 5) {
+            jdbc.update("delete from password_resets where user_id = ?", u.getId());
+            throw bad;
+        }
+        if (!encoder.matches(code.trim(), (String) row.get("code_hash"))) {
+            jdbc.update("update password_resets set attempts = attempts + 1 where user_id = ?", u.getId());
+            throw bad;
+        }
+        byte[] raw = new byte[32];
+        RNG.nextBytes(raw);
+        String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+        jdbc.update("update password_resets set code_hash = null, token_hash = ?, token_expires_at = ? where user_id = ?",
+                sha256(token), java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().plusMinutes(15)), u.getId());
+        return token;
+    }
+
+    @Transactional
     public void resetPassword(ForgotResetReq r) {
         checkPasswordStrength(r.newPassword());
-        User u = users.findByUsernameIgnoreCase(r.username().trim()).orElse(null);
-        if (u == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "Security answer is incorrect");
-        if (u.isLocked()) throw lockedEx(u);
-        if (!encoder.matches(normalizeAnswer(r.answer()), u.getSecurityAnswerHash())) {
-            registerFailure(u);
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "Security answer is incorrect");
+        var rows = jdbc.queryForList("select user_id, token_expires_at from password_resets where token_hash = ?", sha256(r.token().trim()));
+        if (rows.isEmpty() || ((java.sql.Timestamp) rows.get(0).get("token_expires_at")).before(new java.sql.Timestamp(System.currentTimeMillis()))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "This reset link has expired. Start again from Forgot password.");
         }
+        long userId = ((Number) rows.get(0).get("user_id")).longValue();
+        User u = users.findById(userId).orElseThrow(() -> ApiException.notFound("User"));
         u.setPasswordHash(encoder.encode(r.newPassword()));
         u.setFailedAttempts(0);
         u.setLockedUntil(null);
         users.save(u);
+        jdbc.update("delete from password_resets where user_id = ?", userId);
     }
 
     @Transactional(noRollbackFor = ApiException.class)

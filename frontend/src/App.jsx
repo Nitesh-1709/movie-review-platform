@@ -6,7 +6,7 @@ import LogModal from './components/LogModal.jsx';
 import { Avatar, FilmPicker, Loading, Logo, PosterDefs } from './components/ui.jsx';
 import Admin from './pages/Admin.jsx';
 import Dashboard from './pages/Dashboard.jsx';
-import { Forgot, Login, Register } from './pages/AuthPages.jsx';
+import { Forgot, ForgotCode, ResetPassword, Login, Register } from './pages/AuthPages.jsx';
 import EntryPage from './pages/EntryPage.jsx';
 import Film from './pages/Film.jsx';
 import Films from './pages/Films.jsx';
@@ -178,6 +178,8 @@ export default function App() {
           <Route path="/dashboard" element={<Protected member><Dashboard onLog={() => setLogging(true)} /></Protected>} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot" element={<Forgot />} />
+          <Route path="/forgot/code" element={<ForgotCode />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/welcome" element={<Protected><Welcome /></Protected>} />
           <Route path="/notifications" element={<Protected><Notifications /></Protected>} />
           <Route path="/settings" element={<Protected><Settings /></Protected>} />

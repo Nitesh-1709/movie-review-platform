@@ -71,19 +71,18 @@ public final class Dto {
             @NotBlank @Pattern(regexp = "^[A-Za-z0-9_]{3,20}$", message = "Username must be 3-20 letters, digits or _") String username,
             @NotBlank @Email @Size(max = 120) String email,
             @NotBlank @Size(max = 60) String displayName,
-            @NotBlank @Size(min = 8, max = 72) String password,
-            @NotBlank @Size(max = 150) String securityQuestion,
-            @NotBlank @Size(max = 100) String securityAnswer) {}
+            @NotBlank @Size(min = 8, max = 72) String password) {}
 
     /** portal is "USER" (member sign-in) or "ADMIN" (admin sign-in); null accepts either, for API clients. */
     public record LoginReq(@NotBlank String username, @NotBlank String password, String portal) {}
 
     public record GoogleReq(@NotBlank String credential) {}
 
-    public record ForgotQuestionReq(@NotBlank String username) {}
+    public record ForgotRequestReq(@NotBlank @Email String email) {}
 
-    public record ForgotResetReq(@NotBlank String username, @NotBlank String answer,
-                                 @NotBlank @Size(min = 8, max = 72) String newPassword) {}
+    public record ForgotVerifyReq(@NotBlank @Email String email, @NotBlank @Size(min = 6, max = 6) String code) {}
+
+    public record ForgotResetReq(@NotBlank String token, @NotBlank @Size(min = 8, max = 72) String newPassword) {}
 
     public record ChangePasswordReq(@NotBlank String currentPassword, @NotBlank @Size(min = 8, max = 72) String newPassword) {}
 

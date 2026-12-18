@@ -5,13 +5,6 @@ import { useAuth } from '../auth.jsx';
 import { ErrorNote, Logo } from '../components/ui.jsx';
 import { useToast } from '../toast.jsx';
 
-const QUESTIONS = [
-  'What was the name of your first school?',
-  'What was your first pet\'s name?',
-  'In which town were you born?',
-  'What is your favourite film of all time?',
-];
-
 function Card({ title, children }) {
   return (
     <div className="auth-card">
@@ -107,7 +100,7 @@ export function Login() {
 export function Register() {
   const { setUser } = useAuth();
   const nav = useNavigate();
-  const [f, setF] = useState({ username: '', displayName: '', email: '', password: '', securityQuestion: QUESTIONS[0], securityAnswer: '' });
+  const [f, setF] = useState({ username: '', displayName: '', email: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -133,9 +126,6 @@ export function Register() {
         <label>Email<input type="email" value={f.email} onChange={set('email')} required /></label>
         <label>Password<input type="password" value={f.password} onChange={set('password')} minLength={8} autoComplete="new-password" required />
           <small className="muted">At least 8 characters with a letter and a digit.</small></label>
-        <label>Security question (for password recovery)
-          <select value={f.securityQuestion} onChange={set('securityQuestion')}>{QUESTIONS.map((q) => <option key={q}>{q}</option>)}</select></label>
-        <label>Your answer<input value={f.securityAnswer} onChange={set('securityAnswer')} required /></label>
         <ErrorNote error={error} />
         <button className="btn primary wide" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
       </form>
@@ -145,53 +135,112 @@ export function Register() {
   );
 }
 
+/** Step 1 of password recovery: ask for the email address, then go to the code page. */
 export function Forgot() {
-  const toast = useToast();
   const nav = useNavigate();
-  const [step, setStep] = useState(1);
-  const [username, setUsername] = useState('');
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState('');
-  const [newPassword, setNewPassword] = useState('');
+  const [email, setEmail] = useState('');
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   async function ask(e) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      setQuestion((await post('/auth/forgot/question', { username })).question);
-      setStep(2);
-    } catch (err) { setError(err); }
+      await post('/auth/forgot/request', { email: email.trim() });
+      nav('/forgot/code', { state: { email: email.trim() } });
+    } catch (err) { setError(err); setBusy(false); }
   }
 
-  async function reset(e) {
+  return (
+    <Card title="Forgot your password?">
+      <form onSubmit={ask} className="form">
+        <p className="muted">Enter the email you signed up with. We will email you a 6-digit code.</p>
+        <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required autoFocus /></label>
+        <ErrorNote error={error} />
+        <button className="btn primary wide" disabled={busy}>{busy ? 'Sending…' : 'Send code'}</button>
+      </form>
+      <p className="muted center"><Link to="/login">Back to sign in</Link></p>
+    </Card>
+  );
+}
+
+/** Step 2: the code from the email. A correct code opens the new-password page. */
+export function ForgotCode() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const email = loc.state?.email;
+  const [code, setCode] = useState('');
+  const [error, setError] = useState(null);
+  const [note, setNote] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!email) return <Navigate to="/forgot" replace />;
+
+  async function verify(e) {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      await post('/auth/forgot/reset', { username, answer, newPassword });
-      toast('Password updated - sign in with your new password');
-      nav('/login');
+      const { token } = await post('/auth/forgot/verify', { email, code: code.trim() });
+      nav('/reset-password', { state: { token }, replace: true });
+    } catch (err) { setError(err); setBusy(false); }
+  }
+
+  async function resend() {
+    setError(null);
+    setNote(null);
+    try {
+      await post('/auth/forgot/request', { email });
+      setNote('If that email has an account, a new code is on its way. You can ask for one code a minute.');
     } catch (err) { setError(err); }
   }
 
   return (
-    <Card title="Reset your password">
-      {step === 1 ? (
-        <form onSubmit={ask} className="form">
-          <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus /></label>
-          <ErrorNote error={error} />
-          <button className="btn primary wide">Continue</button>
-        </form>
-      ) : (
-        <form onSubmit={reset} className="form">
-          <p><b>{question}</b></p>
-          <label>Your answer<input value={answer} onChange={(e) => setAnswer(e.target.value)} required autoFocus /></label>
-          <label>New password<input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required /></label>
-          <ErrorNote error={error} />
-          <button className="btn primary wide">Set new password</button>
-        </form>
-      )}
-      <p className="muted center"><Link to="/login">Back to sign in</Link></p>
+    <Card title="Check your email">
+      <form onSubmit={verify} className="form">
+        <p className="muted">We sent a 6-digit code to <b>{email}</b>. It works for 10 minutes.</p>
+        <label>Verification code<input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></label>
+        <ErrorNote error={error} />
+        {note && <p className="muted">{note}</p>}
+        <button className="btn primary wide" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Verify code'}</button>
+      </form>
+      <p className="muted center"><button type="button" className="linklike" onClick={resend}>Send a new code</button> · <Link to="/login">Back to sign in</Link></p>
+    </Card>
+  );
+}
+
+/** Step 3: the page for choosing a new password. Only reachable with the token from a verified code. */
+export function ResetPassword() {
+  const nav = useNavigate();
+  const loc = useLocation();
+  const toast = useToast();
+  const token = loc.state?.token;
+  const [pw, setPw] = useState('');
+  const [again, setAgain] = useState('');
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!token) return <Navigate to="/forgot" replace />;
+
+  async function save(e) {
+    e.preventDefault();
+    setError(null);
+    if (pw !== again) { setError({ message: 'The two passwords do not match.' }); return; }
+    setBusy(true);
+    try {
+      await post('/auth/forgot/reset', { token, newPassword: pw });
+      toast('Password updated - sign in with your new password');
+      nav('/login', { replace: true });
+    } catch (err) { setError(err); setBusy(false); }
+  }
+
+  return (
+    <Card title="Choose a new password">
+      <form onSubmit={save} className="form">
+        <label>New password<input type="password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} autoComplete="new-password" required autoFocus /></label>
+        <label>Repeat new password<input type="password" value={again} onChange={(e) => setAgain(e.target.value)} minLength={8} autoComplete="new-password" required /></label>
+        <ErrorNote error={error} />
+        <button className="btn primary wide" disabled={busy}>{busy ? 'Saving…' : 'Update password'}</button>
+      </form>
     </Card>
   );
 }

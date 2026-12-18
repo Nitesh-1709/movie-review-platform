@@ -54,9 +54,15 @@ public class AuthController {
         return u == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(auth.me(u.id()));
     }
 
-    @PostMapping("/forgot/question")
-    public Map<String, Object> question(@Valid @RequestBody ForgotQuestionReq r) {
-        return Map.of("question", auth.question(r.username()));
+    @PostMapping("/forgot/request")
+    public Map<String, Object> forgotRequest(@Valid @RequestBody ForgotRequestReq r) {
+        auth.requestReset(r.email());
+        return Dto.msg("If that email has an account, a verification code is on its way.");
+    }
+
+    @PostMapping("/forgot/verify")
+    public Map<String, Object> forgotVerify(@Valid @RequestBody ForgotVerifyReq r) {
+        return Map.of("token", auth.verifyCode(r.email(), r.code()));
     }
 
     @PostMapping("/forgot/reset")
