@@ -24,10 +24,26 @@ public class FilmService {
 
     private record Cached(long at, Page<FilmView> page) {}
 
-    private static final long TTL_MS = 60_000;
+    private static final long TTL_MS = 300_000;
     private final Map<String, Cached> cache = new java.util.concurrent.ConcurrentHashMap<>();
     private volatile long facetsAt;
     private volatile Facets facetsCache;
+
+    /** Fill the cache for the home page right after start-up so the first visitor is not the one who waits on the database. */
+    @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
+    public void warmUp() {
+        Thread t = new Thread(() -> {
+            try {
+                browse(-1, null, null, null, null, null, null, "popular", null, 0, 24);
+                browse(-1, null, null, null, null, null, null, null, "now", 0, 20);
+                browse(-1, null, null, null, null, null, null, null, "soon", 0, 20);
+                browse(-1, null, null, null, null, null, null, "rating", null, 0, 18);
+                facets();
+            } catch (RuntimeException ignored) { /* the first real request will simply load it */ }
+        }, "film-cache-warmup");
+        t.setDaemon(true);
+        t.start();
+    }
 
     /** Forget cached lists, e.g. after an admin edits the catalogue. */
     public void clearCache() {
